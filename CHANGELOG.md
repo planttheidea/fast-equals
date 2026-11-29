@@ -1,5 +1,16 @@
 # fast-equals CHANGELOG
 
+## 5.4.6
+
+- [#239](https://github.com/planttheidea/fast-equals/pull/239) - Backport fixes from
+  [#223](https://github.com/planttheidea/fast-equals/pull/223) and
+  [#227](https://github.com/planttheidea/fast-equals/pull/227) for `TypedArray` comparison correctness:
+  - `TypedArray` and `DataView` objects whose elements are equal but start at different positions in their buffers
+    (`byteOffset`) are now equal. Notably, this caused equal Node.js `Buffer`s to be unequal, since they are slices of a
+    shared pool. (thanks [@bardrop](https://github.com/bardrop))
+  - Fixed a stack overflow in `strictCircularDeepEqual` when a `TypedArray` has own properties that reference itself.
+    (thanks [@youdie006](https://github.com/youdie006))
+
 ## 5.4.5
 
 - [#219](https://github.com/planttheidea/fast-equals/pull/219) - Backport fixes from
