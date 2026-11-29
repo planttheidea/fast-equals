@@ -5,7 +5,7 @@
 <img src="https://img.shields.io/badge/license-MIT-blue.svg"/>
 
 Perform [blazing fast](#benchmarks) equality comparisons (either deep or shallow) on two objects passed, while also
-maintaining a high degree of flexibility for various implementation use-cases. It has no dependencies, and is ~2.3kB
+maintaining a high degree of flexibility for various implementation use-cases. It has no dependencies, and is ~2.51kB
 when minified and gzipped.
 
 The following types are handled out-of-the-box:
@@ -35,6 +35,7 @@ customize any specific type comparison based on your application's use-cases.
   - [Available methods](#available-methods)
     - [deepEqual](#deepequal)
       - [Comparing `Map`s](#comparing-maps)
+      - [Comparing `URL`s](#comparing-urls)
     - [shallowEqual](#shallowequal)
     - [sameValueZeroEqual](#samevaluezeroequal)
     - [circularDeepEqual](#circulardeepequal)
@@ -102,6 +103,17 @@ deepEqual(mapA, mapB);
 
 To support true deep equality of all contents, `fast-equals` will perform a deep equality comparison for key and value
 parirs. Therefore, the above would be `true`.
+
+#### Comparing `URL`s
+
+`URL` objects are equal when their `href` matches, as in the
+[URL Standard](https://url.spec.whatwg.org/#url-equivalence), except that query pair order is not significant (repeated
+keys are counted). Everything else is compared as written:
+
+```ts
+deepEqual(new URL('https://foo.com/?a=1&b=2'), new URL('https://foo.com/?b=2&a=1')); // true
+deepEqual(new URL('https://foo.com/?a=%41'), new URL('https://foo.com/?a=A')); // false
+```
 
 ### shallowEqual
 

@@ -441,51 +441,88 @@ export function areTypedArraysEqual(a: TypedArray, b: TypedArray) {
  * Whether the URL instances are equal in value.
  */
 export function areUrlsEqual(a: URL, b: URL): boolean {
+  const hrefA = a.href;
+  const hrefB = b.href;
+
   // `href` is the normalized serialization of every component, so matching hrefs are equal without
   // any further work. Only a difference in query parameter ordering can survive a mismatch here.
-  if (a.href === b.href) {
+  if (hrefA === hrefB) {
     return true;
   }
 
-  return (
-    a.protocol === b.protocol
-    && a.username === b.username
-    && a.password === b.password
-    // `host` covers both the hostname and the port.
-    && a.host === b.host
-    && a.pathname === b.pathname
-    && a.hash === b.hash
-    && areSearchParamsEqual(a.searchParams, b.searchParams)
-  );
+  // Reordering the query's pairs preserves length, so equal URLs always have hrefs of equal length.
+  const length = hrefA.length;
+
+  if (length !== hrefB.length) {
+    return false;
+  }
+
+  // The rest of the URL is compared as serialized, rather than through the component getters, which
+  // hide some differences (`search` and `hash` are `''` for both `?` / `#` and a missing query /
+  // fragment). Every component before the query percent-encodes `?`, so the first one starts the
+  // query, or the fragment when there is no query.
+  const start = hrefA.indexOf('?');
+
+  if (start === -1 || start !== hrefB.indexOf('?') || hrefA.slice(0, start) !== hrefB.slice(0, start)) {
+    return false;
+  }
+
+  // The query percent-encodes `#`, so the first one starts the fragment. One before the `?` means
+  // that `?` is inside the fragment, so there is no query to reorder. The prefixes match, so that
+  // `#` is in both hrefs.
+  let end = hrefA.indexOf('#');
+
+  if (end === -1) {
+    if (hrefB.includes('#', start)) {
+      return false;
+    }
+
+    end = length;
+  } else if (end < start || hrefB.indexOf('#', start) !== end || hrefA.slice(end) !== hrefB.slice(end)) {
+    return false;
+  }
+
+  const queryA = hrefA.slice(start + 1, end);
+
+  // Everything outside the query matches and the hrefs differ, so the queries differ, and a query
+  // with a single pair cannot be reordered.
+  return queryA.includes('&') && areSortedPairsEqual(queryA, hrefB.slice(start + 1, end));
 }
 
 /**
- * Whether the search params passed are equal in value.
+ * Whether two serialized query strings hold the same pairs, regardless of the order they appear in.
  *
  * @note
  * Order is not significant, matching how the other unordered collections in the library are
  * compared. Repeated keys are, so this is a comparison of multisets rather than of sets:
  * `a=1&a=2` is equal to `a=2&a=1`, but not to `a=1&a=1`.
- */
-function areSearchParamsEqual(a: URLSearchParams, b: URLSearchParams): boolean {
-  const serializedA = a.toString();
-  const serializedB = b.toString();
-
-  // Identical serializations are equal under any ordering, and this is by far the common case, so
-  // it is worth checking before sorting anything.
-  return serializedA === serializedB || sortSearchParams(serializedA) === sortSearchParams(serializedB);
-}
-
-/**
- * Reorder a serialized query string so that params holding the same pairs compare as equal
- * regardless of the order they appear in.
  *
- * @note
- * The serializer percent-encodes `&` and `=` wherever they appear inside a name or a value, so
- * splitting on `&` recovers exactly the pairs and nothing else.
+ * In a URL's query as written, the parser treats every `&` as a separator, so splitting on it
+ * recovers exactly the pairs and nothing else. Empty pairs (from `a=1&` or `a=1&&b=2`) are kept, so
+ * they count like any other pair.
+ *
+ * Callers only reach this once they know the strings differ, so it does not check `===` first.
  */
-function sortSearchParams(serialized: string): string {
-  return serialized.split('&').sort().join('&');
+function areSortedPairsEqual(serializedA: string, serializedB: string): boolean {
+  const pairsA = serializedA.split('&');
+  const pairsB = serializedB.split('&');
+  const length = pairsA.length;
+
+  if (length !== pairsB.length) {
+    return false;
+  }
+
+  pairsA.sort();
+  pairsB.sort();
+
+  // Comparing pair by pair stops at the first difference, rather than joining both back together.
+  for (let index = 0; index < length; ++index) {
+    if (pairsA[index] !== pairsB[index]) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 function isReactProperty(a: Dictionary, b: Dictionary, property: string | symbol): boolean {

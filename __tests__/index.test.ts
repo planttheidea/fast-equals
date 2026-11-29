@@ -515,6 +515,40 @@ describe('correctness fixes', () => {
       expect(deepEqual(new URL('https://foo.com/?a=1&b=2#x'), new URL('https://foo.com/?b=2&a=1#y'))).toBe(false);
       expect(deepEqual(new URL('https://foo.com:1/?a=1&b=2'), new URL('https://foo.com:2/?b=2&a=1'))).toBe(false);
     });
+
+    it('compares an empty query or fragment with a missing one', () => {
+      // `search` and `hash` are both `''` here, but the serializations differ.
+      expect(deepEqual(new URL('https://foo.com/?'), new URL('https://foo.com/'))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/#'), new URL('https://foo.com/'))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/?a=1#'), new URL('https://foo.com/?a=1'))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/?a=1&b=2#'), new URL('https://foo.com/?b=2&a=1'))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/?#'), new URL('https://foo.com/?#'))).toBe(true);
+    });
+
+    it('compares the query as serialized rather than as decoded params', () => {
+      // These parse to the same params, but they are different URLs.
+      expect(deepEqual(new URL('https://foo.com/?a=%41'), new URL('https://foo.com/?a=A'))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/?a=x+y'), new URL('https://foo.com/?a=x%20y'))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/?a'), new URL('https://foo.com/?a='))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/?a=1&'), new URL('https://foo.com/?a=1'))).toBe(false);
+      // Reordering still applies to the pairs as written.
+      expect(deepEqual(new URL('https://foo.com/?a&b=x+y'), new URL('https://foo.com/?b=x+y&a'))).toBe(true);
+    });
+
+    it('counts empty pairs like any other pair', () => {
+      // An empty pair is part of the query as written, so adding or removing one is a difference...
+      expect(deepEqual(new URL('https://foo.com/?a=1&'), new URL('https://foo.com/?a=1'))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/?a=1&&b=2'), new URL('https://foo.com/?a=1&b=2'))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/?a=1&&b=2'), new URL('https://foo.com/?a=1&b=2&&'))).toBe(false);
+      // ...but moving one is only a reordering.
+      expect(deepEqual(new URL('https://foo.com/?a=1&&b=2'), new URL('https://foo.com/?a=1&b=2&'))).toBe(true);
+      expect(deepEqual(new URL('https://foo.com/?&a=1'), new URL('https://foo.com/?a=1&'))).toBe(true);
+    });
+
+    it('does not treat a `?` inside the fragment as a query', () => {
+      expect(deepEqual(new URL('https://foo.com/#a?b=1&c=2'), new URL('https://foo.com/#a?c=2&b=1'))).toBe(false);
+      expect(deepEqual(new URL('mailto:x#a?b=1&c=2'), new URL('mailto:x#a?c=2&b=1'))).toBe(false);
+    });
   });
 
   describe('Error', () => {
