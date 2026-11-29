@@ -420,6 +420,11 @@ export function areRegExpsEqualStrict(a: RegExp, b: RegExp, state: State<any>): 
  * Order is not significant, matching how the other unordered collections in the library are
  * compared. Repeated keys are, so this is a comparison of multisets rather than of sets:
  * `a=1&a=2` is equal to `a=2&a=1`, but not to `a=1&a=1`.
+ *
+ * This is the same rule `areUrlsEqual` applies to a URL's query, applied to the params'
+ * serialization. `URLSearchParams` keeps only the decoded pairs, so differences in how a query was
+ * written (`a=%41` vs `a=A`, `a` vs `a=`, a trailing `&`) are gone before they reach here. As a
+ * result, URLs that are equal always have equal `searchParams`, but not the reverse.
  */
 export function areUrlSearchParamsEqual(a: URLSearchParams, b: URLSearchParams): boolean {
   const serializedA = a.toString();

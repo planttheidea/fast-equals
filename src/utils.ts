@@ -216,8 +216,10 @@ export function isReactProperty(a: AnyObject, b: AnyObject, property: string | s
  * regardless of the order they appear in.
  *
  * @note
- * The serializer percent-encodes `&` and `=` wherever they appear inside a name or a value, so
- * splitting on `&` recovers exactly the pairs and nothing else.
+ * Every `&` separates pairs, so splitting on it recovers exactly the pairs and nothing else. This
+ * holds for both inputs this receives: `URLSearchParams` serialization percent-encodes `&` inside
+ * a name or a value, and in a URL's query as written the parser treats every `&` as a separator.
+ * Empty pairs (from `a=1&` or `a=1&&b=2`) are kept, so they count like any other pair.
  */
 export function sortSearchParams(serialized: string): string {
   return serialized.split('&').sort().join('&');
