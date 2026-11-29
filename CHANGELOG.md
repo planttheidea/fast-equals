@@ -1,5 +1,27 @@
 # fast-equals CHANGELOG
 
+## 6.4.2
+
+- [#236](https://github.com/planttheidea/fast-equals/pull/236) - Fixed `URL` comparisons treating some different URLs as
+  equal. Two URLs are now equal when their serializations (`href`) match, except that the order of the query's pairs is
+  still not significant. This matches how other libraries and the URL Standard compare URLs, apart from that ordering.
+  URLs that were previously equal but no longer are (thanks [@bardrop](https://github.com/bardrop)):
+  - `https://foo.com/#` vs `https://foo.com/` (an empty fragment vs none)
+  - `https://foo.com/?` vs `https://foo.com/` (an empty query vs none)
+  - `https://foo.com/?a` vs `https://foo.com/?a=` (a name without `=` vs one with an empty value)
+  - `https://foo.com/?a=%41` vs `https://foo.com/?a=A` (the same character, written differently)
+
+  Empty pairs count like any other pair: `?a=1&` is not equal to `?a=1`, but `?a=1&&b=2` is equal to `?a=1&b=2&`.
+  `URLSearchParams` comparisons are unchanged, and follow the same rule applied to their serialization. Because
+  `URLSearchParams` only keeps the decoded pairs, the params of the URLs above are still equal: equal URLs always have
+  equal `searchParams`, but not the reverse. See
+  [Comparing `URL`s and `URLSearchParams`](./README.md#comparing-urls-and-urlsearchparams) for the full rules.
+
+- [#237](https://github.com/planttheidea/fast-equals/pull/237) - Faster `URL` and `URLSearchParams` comparisons when
+  they are not identical, by rejecting serializations of different lengths before anything else, comparing the parts of
+  a URL outside its query directly from `href`, and comparing sorted query pairs one by one rather than joining them.
+  Results are unchanged.
+
 ## 6.4.1
 
 - [#233](https://github.com/planttheidea/fast-equals/pull/233) - Look up the comparator for tagged objects by their

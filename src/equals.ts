@@ -1,11 +1,11 @@
 import type { AnyObject, PrimitiveWrapper, State, TypedArray } from './internalTypes.js';
 import {
   areOwnPropertiesEqualStrict,
+  areSortedPairsEqual,
   areStrictPropertiesEqual,
   getStrictProperties,
   getTypedArrayTag,
   isReactProperty,
-  sortSearchParams,
 } from './utils.js';
 
 /**
@@ -420,14 +420,23 @@ export function areRegExpsEqualStrict(a: RegExp, b: RegExp, state: State<any>): 
  * Order is not significant, matching how the other unordered collections in the library are
  * compared. Repeated keys are, so this is a comparison of multisets rather than of sets:
  * `a=1&a=2` is equal to `a=2&a=1`, but not to `a=1&a=1`.
+ *
+ * This is the same rule `areUrlsEqual` applies to a URL's query, applied to the params'
+ * serialization. `URLSearchParams` keeps only the decoded pairs, so differences in how a query was
+ * written (`a=%41` vs `a=A`, `a` vs `a=`, a trailing `&`) are gone before they reach here. As a
+ * result, URLs that are equal always have equal `searchParams`, but not the reverse.
  */
 export function areUrlSearchParamsEqual(a: URLSearchParams, b: URLSearchParams): boolean {
   const serializedA = a.toString();
   const serializedB = b.toString();
 
   // Identical serializations are equal under any ordering, and this is by far the common case, so
-  // it is worth checking before sorting anything.
-  return serializedA === serializedB || sortSearchParams(serializedA) === sortSearchParams(serializedB);
+  // it is worth checking before sorting anything. Reordering pairs preserves length, so a length
+  // mismatch rules out equality without sorting either.
+  return (
+    serializedA === serializedB
+    || (serializedA.length === serializedB.length && areSortedPairsEqual(serializedA, serializedB))
+  );
 }
 
 /**
@@ -568,26 +577,43 @@ export function areUrlsEqual(a: URL, b: URL): boolean {
     return true;
   }
 
-  // `search` is the query exactly as serialized (or `''` when it is empty or missing). The getters of
-  // the other components hide some differences too (`hash` is `''` for both `#` and no fragment), so
-  // the rest of the URL is compared as serialized, by removing the query from `href`. The first `?` is
-  // always where the query starts, since every component before it percent-encodes `?`.
-  const searchA = a.search;
-  const searchB = b.search;
+  // Reordering the query's pairs preserves length, so equal URLs always have hrefs of equal length.
+  const length = hrefA.length;
 
-  if (!searchA || searchA.length !== searchB.length) {
+  if (length !== hrefB.length) {
     return false;
   }
 
+  // The rest of the URL is compared as serialized, rather than through the component getters, which
+  // hide some differences (`search` and `hash` are `''` for both `?` / `#` and a missing query /
+  // fragment). Every component before the query percent-encodes `?`, so the first one starts the
+  // query, or the fragment when there is no query.
   const start = hrefA.indexOf('?');
-  const end = start + searchA.length;
 
-  return (
-    start === hrefB.indexOf('?')
-    && hrefA.slice(0, start) === hrefB.slice(0, start)
-    && hrefA.slice(end) === hrefB.slice(end)
-    && sortSearchParams(searchA.slice(1)) === sortSearchParams(searchB.slice(1))
-  );
+  if (start === -1 || start !== hrefB.indexOf('?') || hrefA.slice(0, start) !== hrefB.slice(0, start)) {
+    return false;
+  }
+
+  // The query percent-encodes `#`, so the first one starts the fragment. One before the `?` means
+  // that `?` is inside the fragment, so there is no query to reorder. The prefixes match, so that
+  // `#` is in both hrefs.
+  let end = hrefA.indexOf('#');
+
+  if (end === -1) {
+    if (hrefB.includes('#', start)) {
+      return false;
+    }
+
+    end = length;
+  } else if (end < start || hrefB.indexOf('#', start) !== end || hrefA.slice(end) !== hrefB.slice(end)) {
+    return false;
+  }
+
+  const queryA = hrefA.slice(start + 1, end);
+
+  // Everything outside the query matches and the hrefs differ, so the queries differ, and a query
+  // with a single pair cannot be reordered.
+  return queryA.includes('&') && areSortedPairsEqual(queryA, hrefB.slice(start + 1, end));
 }
 
 /**

@@ -1,7 +1,7 @@
 > fast-equals
 
 Perform [blazing fast](#benchmarks) equality comparisons between two objects, while also allowing for flexibility for
-various use-cases. It has no dependencies, and is ~2.90kB when minified and gzipped.
+various use-cases. It has no dependencies, and is ~3.06kB when minified and gzipped.
 
 The following types are handled out-of-the-box:
 
@@ -36,6 +36,7 @@ If you are having any problems, want to request a new feature, or have any quest
 - [Available methods](#available-methods)
   - [deepEqual](#deepequal)
     - [Comparing `Map`s](#comparing-maps)
+    - [Comparing `URL`s and `URLSearchParams`](#comparing-urls-and-urlsearchparams)
   - [shallowEqual](#shallowequal)
   - [sameValueEqual](#samevalueequal)
   - [sameValueZeroEqual](#samevaluezeroequal)
@@ -92,6 +93,20 @@ deepEqual(mapA, mapB);
 
 To support true deep equality of all contents, `fast-equals` will perform a deep equality comparison for key and value
 pairs. Therefore, the above would be `true`.
+
+#### Comparing `URL`s and `URLSearchParams`
+
+`URL` objects are equal when their `href` matches, as in the
+[URL Standard](https://url.spec.whatwg.org/#url-equivalence), except that query pair order is not significant (repeated
+keys are counted). Everything else is compared as written:
+
+```ts
+deepEqual(new URL('https://foo.com/?a=1&b=2'), new URL('https://foo.com/?b=2&a=1')); // true
+deepEqual(new URL('https://foo.com/?a=%41'), new URL('https://foo.com/?a=A')); // false
+```
+
+`URLSearchParams` objects follow the same rule, but they only keep the decoded pairs, so the `searchParams` of the two
+URLs above are equal. Equal `URL`s always have equal `searchParams`, but not the reverse.
 
 ### shallowEqual
 

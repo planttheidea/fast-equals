@@ -623,6 +623,32 @@ describe('correctness fixes', () => {
       // Reordering still applies to the pairs as written.
       expect(deepEqual(new URL('https://foo.com/?a&b=x+y'), new URL('https://foo.com/?b=x+y&a'))).toBe(true);
     });
+
+    test('counts empty pairs like any other pair', () => {
+      // An empty pair is part of the query as written, so adding or removing one is a difference...
+      expect(deepEqual(new URL('https://foo.com/?a=1&'), new URL('https://foo.com/?a=1'))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/?a=1&&b=2'), new URL('https://foo.com/?a=1&b=2'))).toBe(false);
+      expect(deepEqual(new URL('https://foo.com/?a=1&&b=2'), new URL('https://foo.com/?a=1&b=2&&'))).toBe(false);
+      // ...but moving one is only a reordering.
+      expect(deepEqual(new URL('https://foo.com/?a=1&&b=2'), new URL('https://foo.com/?a=1&b=2&'))).toBe(true);
+      expect(deepEqual(new URL('https://foo.com/?&a=1'), new URL('https://foo.com/?a=1&'))).toBe(true);
+    });
+
+    test('has equal search params whenever the URLs are equal', () => {
+      const pairs: Array<[string, string]> = [
+        ['https://foo.com/?a=1&b=2', 'https://foo.com/?b=2&a=1'],
+        ['https://foo.com/?a=1&&b=2', 'https://foo.com/?a=1&b=2&'],
+        ['https://foo.com/?a&b=x+y', 'https://foo.com/?b=x+y&a'],
+      ];
+
+      for (const [a, b] of pairs) {
+        const urlA = new URL(a);
+        const urlB = new URL(b);
+
+        expect(deepEqual(urlA, urlB)).toBe(true);
+        expect(deepEqual(urlA.searchParams, urlB.searchParams)).toBe(true);
+      }
+    });
   });
 
   describe('URLSearchParams', () => {
@@ -640,6 +666,17 @@ describe('correctness fixes', () => {
       // Repeated keys are counted, so this compares multisets rather than sets.
       expect(deepEqual(new URLSearchParams('a=1&a=2'), new URLSearchParams('a=2&a=1'))).toBe(true);
       expect(deepEqual(new URLSearchParams('a=1&a=2'), new URLSearchParams('a=1&a=1'))).toBe(false);
+    });
+
+    test('compares the decoded pairs, which is all the params keep of how a query was written', () => {
+      // The URLs these come from are not equal, but the params hold the same pairs.
+      expect(deepEqual(new URLSearchParams('a=%41'), new URLSearchParams('a=A'))).toBe(true);
+      expect(deepEqual(new URLSearchParams('a=x+y'), new URLSearchParams('a=x%20y'))).toBe(true);
+      expect(deepEqual(new URLSearchParams('a'), new URLSearchParams('a='))).toBe(true);
+      expect(deepEqual(new URLSearchParams('a=1&'), new URLSearchParams('a=1'))).toBe(true);
+      expect(
+        deepEqual(new URL('https://foo.com/?a=%41').searchParams, new URL('https://foo.com/?a=A').searchParams),
+      ).toBe(true);
     });
 
     test('compares nested params in every mode', () => {
