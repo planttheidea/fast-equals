@@ -5,7 +5,7 @@
 <img src="https://img.shields.io/badge/license-MIT-blue.svg"/>
 
 Perform [blazing fast](#benchmarks) equality comparisons (either deep or shallow) on two objects passed, while also
-maintaining a high degree of flexibility for various implementation use-cases. It has no dependencies, and is ~2.50kB
+maintaining a high degree of flexibility for various implementation use-cases. It has no dependencies, and is ~2.51kB
 when minified and gzipped.
 
 The following types are handled out-of-the-box:
