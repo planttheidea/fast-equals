@@ -17,6 +17,11 @@
   equal `searchParams`, but not the reverse. See
   [Comparing `URL`s and `URLSearchParams`](./README.md#comparing-urls-and-urlsearchparams) for the full rules.
 
+- [#237](https://github.com/planttheidea/fast-equals/pull/237) - Faster `URL` and `URLSearchParams` comparisons when
+  they are not identical, by rejecting serializations of different lengths before anything else, comparing the parts of
+  a URL outside its query directly from `href`, and comparing sorted query pairs one by one rather than joining them.
+  Results are unchanged.
+
 ## 6.4.1
 
 - [#233](https://github.com/planttheidea/fast-equals/pull/233) - Look up the comparator for tagged objects by their
