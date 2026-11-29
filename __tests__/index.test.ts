@@ -775,6 +775,53 @@ describe('correctness fixes', () => {
     it('treats `-0` and `0` as equal, matching SameValueZero', () => {
       expect(deepEqual(new Float64Array([-0]), new Float64Array([0]))).toBe(true);
     });
+
+    it('compares elements wherever the views start in their buffers', () => {
+      // Small Node.js `Buffer`s are slices of one shared pool, so each starts at a different offset.
+      const a = Buffer.from('abc');
+      const b = Buffer.from('abc');
+
+      expect(a.byteOffset).not.toBe(b.byteOffset);
+      expect(deepEqual(a, b)).toBe(true);
+      expect(strictDeepEqual(a, b)).toBe(true);
+      expect(deepEqual({ data: a }, { data: b })).toBe(true);
+      expect(deepEqual(a, Buffer.from('abd'))).toBe(false);
+
+      const buffer = new ArrayBuffer(8);
+
+      new Uint8Array(buffer).set([1, 2], 4);
+
+      expect(deepEqual(new DataView(buffer, 4, 2), new DataView(new Uint8Array([1, 2]).buffer))).toBe(true);
+      expect(deepEqual(new DataView(buffer, 4, 2), new DataView(new Uint8Array([1, 3]).buffer))).toBe(false);
+    });
+
+    it('compares elements but not offsets in strict mode', () => {
+      const buffer = new ArrayBuffer(32);
+
+      new Float64Array(buffer).set([9, 1, 2, 9]);
+
+      expect(strictDeepEqual(new Float64Array(buffer, 8, 2), new Float64Array([1, 2]))).toBe(true);
+      expect(strictDeepEqual(new Float64Array(buffer, 8, 2), new Float64Array([1, 3]))).toBe(false);
+    });
+
+    it('handles circular own properties in strict circular mode', () => {
+      type CircularArray = Uint8Array & { meta: number; self?: CircularArray };
+      const createArray = (meta: number): CircularArray => {
+        const array: CircularArray = Object.assign(new Uint8Array([1, 2]), { meta });
+        array.self = array;
+        return array;
+      };
+      const createPair = (meta: number) => {
+        const first: Float64Array & { peer?: unknown } = new Float64Array([1]);
+        first.peer = Object.assign(new Int8Array([1]), { peer: first, meta });
+        return first;
+      };
+
+      expect(strictCircularDeepEqual(createArray(1), createArray(1))).toBe(true);
+      expect(strictCircularDeepEqual(createArray(1), createArray(2))).toBe(false);
+      expect(strictCircularDeepEqual(createPair(1), createPair(1))).toBe(true);
+      expect(strictCircularDeepEqual(createPair(1), createPair(2))).toBe(false);
+    });
   });
 });
 
