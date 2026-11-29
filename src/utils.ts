@@ -212,15 +212,34 @@ export function isReactProperty(a: AnyObject, b: AnyObject, property: string | s
 }
 
 /**
- * Reorder a serialized query string so that params holding the same pairs compare as equal
- * regardless of the order they appear in.
+ * Whether two serialized query strings hold the same pairs, regardless of the order they appear in.
  *
  * @note
  * Every `&` separates pairs, so splitting on it recovers exactly the pairs and nothing else. This
  * holds for both inputs this receives: `URLSearchParams` serialization percent-encodes `&` inside
  * a name or a value, and in a URL's query as written the parser treats every `&` as a separator.
  * Empty pairs (from `a=1&` or `a=1&&b=2`) are kept, so they count like any other pair.
+ *
+ * Callers only reach this once they know the strings differ, so it does not check `===` first.
  */
-export function sortSearchParams(serialized: string): string {
-  return serialized.split('&').sort().join('&');
+export function areSortedPairsEqual(serializedA: string, serializedB: string): boolean {
+  const pairsA = serializedA.split('&');
+  const pairsB = serializedB.split('&');
+  const length = pairsA.length;
+
+  if (length !== pairsB.length) {
+    return false;
+  }
+
+  pairsA.sort();
+  pairsB.sort();
+
+  // Comparing pair by pair stops at the first difference, rather than joining both back together.
+  for (let index = 0; index < length; ++index) {
+    if (pairsA[index] !== pairsB[index]) {
+      return false;
+    }
+  }
+
+  return true;
 }
