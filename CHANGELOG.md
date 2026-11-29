@@ -2,6 +2,19 @@
 
 ## 5.4.6
 
+- [#238](https://github.com/planttheidea/fast-equals/pull/238) - Backport fixes from
+  [#236](https://github.com/planttheidea/fast-equals/pull/236) and
+  [#237](https://github.com/planttheidea/fast-equals/pull/237) for `URL` comparison correctness. Two URLs are now equal
+  when their serializations (`href`) match, except that the order of the query's pairs is still not significant. URLs
+  that were previously equal but no longer are:
+  - `https://foo.com/#` vs `https://foo.com/` (an empty fragment vs none)
+  - `https://foo.com/?` vs `https://foo.com/` (an empty query vs none)
+  - `https://foo.com/?a` vs `https://foo.com/?a=` (a name without `=` vs one with an empty value)
+  - `https://foo.com/?a=%41` vs `https://foo.com/?a=A` (the same character, written differently)
+
+  Empty pairs count like any other pair: `?a=1&` is not equal to `?a=1`, but `?a=1&&b=2` is equal to `?a=1&b=2&`. See
+  [Comparing `URL`s](./README.md#comparing-urls) for the full rules.
+
 - [#239](https://github.com/planttheidea/fast-equals/pull/239) - Backport fixes from
   [#223](https://github.com/planttheidea/fast-equals/pull/223) and
   [#227](https://github.com/planttheidea/fast-equals/pull/227) for `TypedArray` comparison correctness:
