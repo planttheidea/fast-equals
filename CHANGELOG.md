@@ -22,6 +22,30 @@
   a URL outside its query directly from `href`, and comparing sorted query pairs one by one rather than joining them.
   Results are unchanged.
 
+## 5.4.6
+
+- [#238](https://github.com/planttheidea/fast-equals/pull/238) - Backport fixes from
+  [#236](https://github.com/planttheidea/fast-equals/pull/236) and
+  [#237](https://github.com/planttheidea/fast-equals/pull/237) for `URL` comparison correctness. Two URLs are now equal
+  when their serializations (`href`) match, except that the order of the query's pairs is still not significant. URLs
+  that were previously equal but no longer are:
+  - `https://foo.com/#` vs `https://foo.com/` (an empty fragment vs none)
+  - `https://foo.com/?` vs `https://foo.com/` (an empty query vs none)
+  - `https://foo.com/?a` vs `https://foo.com/?a=` (a name without `=` vs one with an empty value)
+  - `https://foo.com/?a=%41` vs `https://foo.com/?a=A` (the same character, written differently)
+
+  Empty pairs count like any other pair: `?a=1&` is not equal to `?a=1`, but `?a=1&&b=2` is equal to `?a=1&b=2&`. See
+  [Comparing `URL`s](https://github.com/planttheidea/fast-equals/blob/v5/README.md#comparing-urls) for the full rules.
+
+- [#239](https://github.com/planttheidea/fast-equals/pull/239) - Backport fixes from
+  [#223](https://github.com/planttheidea/fast-equals/pull/223) and
+  [#227](https://github.com/planttheidea/fast-equals/pull/227) for `TypedArray` comparison correctness:
+  - `TypedArray` and `DataView` objects whose elements are equal but start at different positions in their buffers
+    (`byteOffset`) are now equal. Notably, this caused equal Node.js `Buffer`s to be unequal, since they are slices of a
+    shared pool. (thanks [@bardrop](https://github.com/bardrop))
+  - Fixed a stack overflow in `strictCircularDeepEqual` when a `TypedArray` has own properties that reference itself.
+    (thanks [@youdie006](https://github.com/youdie006))
+
 ## 6.4.1
 
 - [#233](https://github.com/planttheidea/fast-equals/pull/233) - Look up the comparator for tagged objects by their
@@ -77,6 +101,13 @@
 - [#221](https://github.com/planttheidea/fast-equals/pull/221) - Avoid comparing `TypedArray` elements twice in `strict`
   mode.
 
+## 5.4.5
+
+- [#219](https://github.com/planttheidea/fast-equals/pull/219) - Backport fixes from
+  [#214](https://github.com/planttheidea/fast-equals/pull/214),
+  [#217](https://github.com/planttheidea/fast-equals/pull/217) and
+  [#218](https://github.com/planttheidea/fast-equals/pull/218) for `Error` and object comparison correctness.
+
 ## 6.2.0
 
 - [#216](https://github.com/planttheidea/fast-equals/pull/216) - Check own properties on `Date` objects when using
@@ -86,6 +117,11 @@
 
 - [#210](https://github.com/planttheidea/fast-equals/pull/210) - Fix support for cross-realm float array handling
   (thanks [@pravlav-25](https://github.com/pralav-25))
+
+## 5.4.4
+
+- [#212](https://github.com/planttheidea/fast-equals/pull/212) - Backport fix from
+  [#210](https://github.com/planttheidea/fast-equals/pull/210) for cross-realm float array handling.
 
 ## 6.1.0
 
@@ -97,6 +133,11 @@
 ## 6.0.4
 
 - [#204](https://github.com/planttheidea/fast-equals/pull/204) - Use a more efficient comparison for pure objects
+  (`Object.create(null)`).
+
+## 5.4.3
+
+- [#205](https://github.com/planttheidea/fast-equals/pull/205) - Use a more efficient comparison for pure objects
   (`Object.create(null)`).
 
 ## 6.0.3
