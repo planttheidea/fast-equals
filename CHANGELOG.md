@@ -14,7 +14,8 @@
   Empty pairs count like any other pair: `?a=1&` is not equal to `?a=1`, but `?a=1&&b=2` is equal to `?a=1&b=2&`.
   `URLSearchParams` comparisons are unchanged, and follow the same rule applied to their serialization. Because
   `URLSearchParams` only keeps the decoded pairs, the params of the URLs above are still equal: equal URLs always have
-  equal `searchParams`, but not the reverse.
+  equal `searchParams`, but not the reverse. See
+  [Comparing `URL`s and `URLSearchParams`](./README.md#comparing-urls-and-urlsearchparams) for the full rules.
 
 ## 6.4.1
 
