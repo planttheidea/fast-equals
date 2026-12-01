@@ -286,6 +286,108 @@ describe('Github issues', () => {
     expect(customEqual(a, b)).toBe(true);
     expect(customEqual(a, c)).toBe(false);
   });
+
+  test('issue 241 - strict circular equality comparator does not throw', () => {
+    type SelfReferentialDate = Date & { self: Date };
+
+    const customEqual = createCustomEqual({
+      strict: true,
+      circular: true,
+      createCustomConfig: ({ areObjectsEqual }) => ({
+        areDatesEqual: areObjectsEqual,
+      }),
+    });
+
+    const a = new Date(0) as SelfReferentialDate;
+    a.self = a;
+
+    const b = new Date(0) as SelfReferentialDate;
+    b.self = b;
+
+    expect(() => customEqual(a, b)).not.toThrow();
+    expect(customEqual(a, b)).toBe(true);
+
+    const c = new Date(0) as SelfReferentialDate & { meta: number };
+    c.self = c;
+    c.meta = 1;
+
+    expect(customEqual(a, c)).toBe(false);
+  });
+
+  test('issue 241 - strict circular custom comparators are tracked for other value types', () => {
+    const customEqual = createCustomEqual({
+      strict: true,
+      circular: true,
+      createCustomConfig: ({ areObjectsEqual }) => ({
+        arePrimitiveWrappersEqual: areObjectsEqual,
+        areRegExpsEqual: areObjectsEqual,
+        areTypedArraysEqual: areObjectsEqual,
+      }),
+    });
+
+    const makers: Array<() => object> = [() => /foo/g, () => new String('foo'), () => new Uint8Array([1, 2])];
+
+    for (const make of makers) {
+      const createSelfReferential = (meta: number) => {
+        const value = make() as Record<string, unknown>;
+        value.self = value;
+        value.meta = meta;
+        return value;
+      };
+
+      expect(customEqual(createSelfReferential(1), createSelfReferential(1))).toBe(true);
+      expect(customEqual(createSelfReferential(1), createSelfReferential(2))).toBe(false);
+    }
+  });
+
+  test('issue 241 - strict circular custom comparators can delegate to the defaults they receive', () => {
+    // The replaced comparator is wrapped with `createIsCircular`. If the default it delegates to also
+    // tracked the pair, it would find the pair already tracked and skip comparing own properties.
+    const customEqual = createCustomEqual({
+      strict: true,
+      circular: true,
+      createCustomConfig: ({ areDatesEqual, areRegExpsEqual }) => ({
+        areDatesEqual: (a, b, state) => areDatesEqual(a, b, state),
+        areRegExpsEqual: (a, b, state) => areRegExpsEqual(a, b, state),
+      }),
+    });
+
+    const makers: Array<() => object> = [() => new Date(0), () => /foo/g];
+
+    for (const make of makers) {
+      const createSelfReferential = (meta: number) => {
+        const value = make() as Record<string, unknown>;
+        value.self = value;
+        value.meta = meta;
+        return value;
+      };
+
+      expect(customEqual(createSelfReferential(1), createSelfReferential(1))).toBe(true);
+      expect(customEqual(createSelfReferential(1), createSelfReferential(2))).toBe(false);
+    }
+  });
+
+  test('strict circular default comparators only track values with own properties', () => {
+    const cache = new WeakMap<object, unknown>();
+    const set = vi.spyOn(cache, 'set');
+
+    const customEqual = createCustomEqual({ strict: true, circular: true, createState: () => ({ cache }) });
+
+    const a = [new Date(0), /foo/g, new Uint8Array([1]), new String('foo')];
+    const b = [new Date(0), /foo/g, new Uint8Array([1]), new String('foo')];
+
+    expect(customEqual(a, b)).toBe(true);
+    // Only the arrays themselves are tracked.
+    expect(set).toHaveBeenCalledTimes(2);
+
+    set.mockClear();
+
+    const date = Object.assign(new Date(0), { meta: 1 });
+
+    expect(customEqual([date], [Object.assign(new Date(0), { meta: 1 })])).toBe(true);
+    // The arrays, and the dates once they are known to have own properties.
+    expect(set).toHaveBeenCalledTimes(4);
+  });
 });
 
 describe('circular', () => {
@@ -312,6 +414,49 @@ describe('circular', () => {
       const right = [x, [1, x]];
 
       expect(circularDeepEqual(left, right)).toBe(true);
+    });
+
+    test('keeps tracking a pair after one side is compared against another object', () => {
+      // Comparing `a.q` with `b1.q` pairs `a` with `b2` while `a` is still paired with `b1` further
+      // up the stack. That outer pairing must survive, or `a.p` vs `b1.p` recurses without bound.
+      const a: any = {};
+      a.p = a;
+      a.q = a;
+
+      const b2: any = {};
+      b2.p = b2;
+      b2.q = b2;
+
+      const b1: any = { q: b2 };
+      b1.p = b1;
+
+      expect(circularDeepEqual(a, b1)).toBe(true);
+    });
+  });
+
+  describe('strictCircularDeepEqual', () => {
+    test('keeps tracking a self-referential date after a failed candidate in a Set', () => {
+      // The `Set` tries `dA` against `new Date(1)` first, which fails on value. That attempt must not
+      // drop the `dA` / `dB` pairing, or `dA.self` vs `dB.self` recurses without bound.
+      type SelfReferentialDate = Date & { self?: Date; set?: Set<Date> };
+
+      const createDate = () => {
+        const date: SelfReferentialDate = new Date(0);
+        date.self = date;
+        return date;
+      };
+
+      const dA = createDate();
+      const dB = createDate();
+
+      dA.set = new Set([dA, new Date(1)]);
+      dB.set = new Set([new Date(1), dB]);
+
+      expect(strictCircularDeepEqual(dA, dB)).toBe(true);
+
+      dB.set = new Set([new Date(2), dB]);
+
+      expect(strictCircularDeepEqual(dA, dB)).toBe(false);
     });
   });
 

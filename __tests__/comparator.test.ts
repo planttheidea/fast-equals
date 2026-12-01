@@ -18,7 +18,7 @@ import {
   strictEqual,
 } from '../src/equals.js';
 import type { InternalEqualityComparator, State } from '../src/internalTypes.ts';
-import { createIsCircular } from '../src/utils.js';
+import { createAreCircularItemsEqual } from '../src/utils.js';
 
 const STANDARD_COMPARATOR_OPTIONS = {
   areArrayBuffersEqual,
@@ -40,10 +40,10 @@ const STANDARD_COMPARATOR_OPTIONS = {
 };
 const CIRCULAR_COMPARATOR_OPTIONS = {
   ...STANDARD_COMPARATOR_OPTIONS,
-  areArraysEqual: createIsCircular(areArraysEqual),
-  areMapsEqual: createIsCircular(areMapsEqual),
-  areObjectsEqual: createIsCircular(areObjectsEqual),
-  areSetsEqual: createIsCircular(areSetsEqual),
+  areArraysEqual: createAreCircularItemsEqual(areArraysEqual),
+  areMapsEqual: createAreCircularItemsEqual(areMapsEqual),
+  areObjectsEqual: createAreCircularItemsEqual(areObjectsEqual),
+  areSetsEqual: createAreCircularItemsEqual(areSetsEqual),
 };
 
 describe('createEqualityComparator', () => {
