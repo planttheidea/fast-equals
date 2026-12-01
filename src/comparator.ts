@@ -42,7 +42,7 @@ import type {
   InternalEqualityComparator,
   State,
 } from './internalTypes.js';
-import { createIsCircular, isNullPrototypeComparable } from './utils.js';
+import { createAreCircularItemsEqual, isNullPrototypeComparable } from './utils.js';
 
 interface CreateIsEqualOptions<Meta> extends Pick<Required<CustomEqualCreatorOptions<Meta>>, 'circular' | 'strict'> {
   comparator: EqualityComparator<Meta>;
@@ -234,7 +234,7 @@ export function createEqualityComparatorConfig<Meta>({
   // In strict mode, every type compares its own properties in addition to its value, because any
   // object can have properties assigned to it (`date.foo = 'bar'`). For types that hold their value
   // internally (`Date`, `RegExp`, TypedArrays, etc.), only the properties after the intrinsic ones
-  // are compared. In circular mode, those comparators are wrapped with `createIsCircular` below.
+  // are compared. In circular mode, those comparators are wrapped with `createAreCircularItemsEqual` below.
   let config = {
     areArrayBuffersEqual: strict ? areArrayBuffersEqualStrictDefault : areArrayBuffersEqualDefault,
     areArraysEqual: strict ? areObjectsEqualStrictDefault : areArraysEqualDefault,
@@ -269,11 +269,11 @@ export function createEqualityComparatorConfig<Meta>({
     // only wrapped then (see below). Errors are included because comparing `cause` and own properties
     // by value means an error that references itself would otherwise recurse without bound.
     config = Object.assign({}, config, {
-      areArraysEqual: createIsCircular(config.areArraysEqual),
-      areErrorsEqual: createIsCircular(config.areErrorsEqual),
-      areMapsEqual: createIsCircular(config.areMapsEqual),
-      areObjectsEqual: createIsCircular(config.areObjectsEqual),
-      areSetsEqual: createIsCircular(config.areSetsEqual),
+      areArraysEqual: createAreCircularItemsEqual(config.areArraysEqual),
+      areErrorsEqual: createAreCircularItemsEqual(config.areErrorsEqual),
+      areMapsEqual: createAreCircularItemsEqual(config.areMapsEqual),
+      areObjectsEqual: createAreCircularItemsEqual(config.areObjectsEqual),
+      areSetsEqual: createAreCircularItemsEqual(config.areSetsEqual),
     });
 
     if (strict) {
@@ -287,35 +287,35 @@ export function createEqualityComparatorConfig<Meta>({
         areArrayBuffersEqual:
           config.areArrayBuffersEqual === areArrayBuffersEqualStrictDefault
             ? areArrayBuffersEqualStrictCircular
-            : createIsCircular(config.areArrayBuffersEqual),
+            : createAreCircularItemsEqual(config.areArrayBuffersEqual),
         areDataViewsEqual:
           config.areDataViewsEqual === areDataViewsEqualStrictDefault
             ? areDataViewsEqualStrictCircular
-            : createIsCircular(config.areDataViewsEqual),
+            : createAreCircularItemsEqual(config.areDataViewsEqual),
         areDatesEqual:
           config.areDatesEqual === areDatesEqualStrictDefault
             ? areDatesEqualStrictCircular
-            : createIsCircular(config.areDatesEqual),
+            : createAreCircularItemsEqual(config.areDatesEqual),
         arePrimitiveWrappersEqual:
           config.arePrimitiveWrappersEqual === arePrimitiveWrappersEqualStrictDefault
             ? arePrimitiveWrappersEqualStrictCircular
-            : createIsCircular(config.arePrimitiveWrappersEqual),
+            : createAreCircularItemsEqual(config.arePrimitiveWrappersEqual),
         areRegExpsEqual:
           config.areRegExpsEqual === areRegExpsEqualStrictDefault
             ? areRegExpsEqualStrictCircular
-            : createIsCircular(config.areRegExpsEqual),
+            : createAreCircularItemsEqual(config.areRegExpsEqual),
         areTypedArraysEqual:
           config.areTypedArraysEqual === areTypedArraysEqualStrictDefault
             ? areTypedArraysEqualStrictCircular
-            : createIsCircular(config.areTypedArraysEqual),
+            : createAreCircularItemsEqual(config.areTypedArraysEqual),
         areUrlSearchParamsEqual:
           config.areUrlSearchParamsEqual === areUrlSearchParamsEqualStrictDefault
             ? areUrlSearchParamsEqualStrictCircular
-            : createIsCircular(config.areUrlSearchParamsEqual),
+            : createAreCircularItemsEqual(config.areUrlSearchParamsEqual),
         areUrlsEqual:
           config.areUrlsEqual === areUrlsEqualStrictDefault
             ? areUrlsEqualStrictCircular
-            : createIsCircular(config.areUrlsEqual),
+            : createAreCircularItemsEqual(config.areUrlsEqual),
       });
     }
   }

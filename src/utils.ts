@@ -138,15 +138,13 @@ export function areOwnPropertiesEqualStrict(
  * for circular references to be safely included in the comparison without creating
  * stack overflows.
  */
-export function createIsCircular<AreItemsEqual extends EqualityComparator<any>>(
+export function createAreCircularItemsEqual<AreItemsEqual extends EqualityComparator<any>>(
   areItemsEqual: AreItemsEqual,
 ): AreItemsEqual {
-  return function isCircular(a: any, b: any, state: CircularState<Cache<any, any>>) {
-    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') {
-      return areItemsEqual(a, b, state);
-    }
-
-    return areCircularItemsEqual(a, b, state, areItemsEqual, 0);
+  return function (a: any, b: any, state: CircularState<Cache<any, any>>) {
+    return a && b && typeof a === 'object' && typeof b === 'object'
+      ? areCircularItemsEqual(a, b, state, areItemsEqual, 0)
+      : areItemsEqual(a, b, state);
   } as AreItemsEqual;
 }
 
