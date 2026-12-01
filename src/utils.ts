@@ -50,8 +50,20 @@ export function createIsCircular<AreItemsEqual extends TypeEqualityComparator<an
 
     const result = areItemsEqual(a, b, state);
 
-    cache.delete(a);
-    cache.delete(b);
+    // Either object may already be paired with another further up the stack (a `Set` / `Map` trying
+    // candidates, or a shared reference). Restoring that pairing, rather than deleting it, keeps the
+    // outer comparison able to detect its own cycle once this one returns.
+    if (cachedA) {
+      cache.set(a, cachedA);
+    } else {
+      cache.delete(a);
+    }
+
+    if (cachedB) {
+      cache.set(b, cachedB);
+    } else {
+      cache.delete(b);
+    }
 
     return result;
   } as AreItemsEqual;
