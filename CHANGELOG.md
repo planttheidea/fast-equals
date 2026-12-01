@@ -14,6 +14,14 @@
   trying candidates, or a shared reference). That inner comparison discarded the outer pairing, so the outer comparison
   could no longer detect its own cycle.
 
+## 5.4.7
+
+- [#243](https://github.com/planttheidea/fast-equals/pull/243) - Backport fix from
+  [#242](https://github.com/planttheidea/fast-equals/pull/242) for `circular` comparisons overflowing the stack when an
+  object still being compared further up was compared against a different object in the meantime (a `Set` or `Map`
+  trying candidates, or a shared reference). That inner comparison discarded the outer pairing, so the outer comparison
+  could no longer detect its own cycle.
+
 ## 6.4.2
 
 - [#236](https://github.com/planttheidea/fast-equals/pull/236) - Fixed `URL` comparisons treating some different URLs as
