@@ -60,10 +60,9 @@ export function areStrictPropertiesEqual(
  * and otherwise every property from `start` is compared.
  *
  * @note
- * These objects rarely have own properties beyond their intrinsic ones, so that case returns before
- * any circular tracking is done. When they do, the properties can reference the object itself, so
- * the pair is tracked in the cache (when present) here rather than by wrapping the comparator with
- * `createIsCircular`. This keeps the cost of tracking off the common case.
+ * The own properties can reference the object itself, so in strict circular mode the comparators
+ * calling this are wrapped with `createIsCircular`, which keeps all circular tracking in one place
+ * (including when a custom comparator replaces one of them).
  */
 export function areOwnPropertiesEqualStrict(
   a: AnyObject,
@@ -108,8 +107,20 @@ export function createIsCircular<AreItemsEqual extends EqualityComparator<any>>(
 
     const result = areItemsEqual(a, b, state);
 
-    cache.delete(a);
-    cache.delete(b);
+    // Either object may already be paired with another further up the stack (a `Set` / `Map` trying
+    // candidates, or a shared reference). Restoring that pairing, rather than deleting it, keeps the
+    // outer comparison able to detect its own cycle once this one returns.
+    if (cachedA) {
+      cache.set(a, cachedA);
+    } else {
+      cache.delete(a);
+    }
+
+    if (cachedB) {
+      cache.set(b, cachedB);
+    } else {
+      cache.delete(b);
+    }
 
     return result;
   } as AreItemsEqual;

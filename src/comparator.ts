@@ -226,8 +226,7 @@ export function createEqualityComparatorConfig<Meta>({
   // In strict mode, every type compares its own properties in addition to its value, because any
   // object can have properties assigned to it (`date.foo = 'bar'`). For types that hold their value
   // internally (`Date`, `RegExp`, TypedArrays, etc.), only the properties after the intrinsic ones
-  // are compared, and circular references among them are tracked by the comparator itself (see
-  // `areOwnPropertiesEqualStrict`).
+  // are compared. In circular mode, those comparators are wrapped with `createIsCircular` below.
   let config = {
     areArrayBuffersEqual: strict ? areArrayBuffersEqualStrictDefault : areArrayBuffersEqualDefault,
     areArraysEqual: strict ? areObjectsEqualStrictDefault : areArraysEqualDefault,
@@ -257,10 +256,10 @@ export function createEqualityComparatorConfig<Meta>({
   }
 
   if (circular) {
-    // Only containers are wrapped, since they always compare nested values. Types that hold their
-    // value internally only do so for own properties in strict mode, and track those themselves.
-    // Errors are included because comparing `cause` and own properties by value means an error
-    // that references itself would otherwise recurse without bound.
+    // Containers are always wrapped, since they always compare nested values. Types that hold their
+    // value internally only compare nested values (their own properties) in strict mode, so they are
+    // only wrapped then (see below). Errors are included because comparing `cause` and own properties
+    // by value means an error that references itself would otherwise recurse without bound.
     config = Object.assign({}, config, {
       areArraysEqual: createIsCircular(config.areArraysEqual),
       areErrorsEqual: createIsCircular(config.areErrorsEqual),
