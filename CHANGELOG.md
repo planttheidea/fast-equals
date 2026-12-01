@@ -1,5 +1,19 @@
 # fast-equals CHANGELOG
 
+## 6.4.3
+
+- [#242](https://github.com/planttheidea/fast-equals/pull/242) - Fixed custom comparators losing circular reference
+  handling in `strict` + `circular` mode when they replace the comparator for a type that holds its value internally
+  (`Date`, `RegExp`, TypedArrays, primitive wrappers, `URL`, etc.). For example, `areDatesEqual: areObjectsEqual` would
+  overflow the stack on a `Date` that references itself. Default comparators still only track circular references when
+  the object has own properties beyond its value, so the common case is unaffected. (thanks
+  [@fernandezbaptiste](https://github.com/fernandezbaptiste) for raising this in
+  [#241](https://github.com/planttheidea/fast-equals/issues/241))
+- [#242](https://github.com/planttheidea/fast-equals/pull/242) - Fixed `circular` comparisons overflowing the stack when
+  an object still being compared further up was compared against a different object in the meantime (a `Set` or `Map`
+  trying candidates, or a shared reference). That inner comparison discarded the outer pairing, so the outer comparison
+  could no longer detect its own cycle.
+
 ## 6.4.2
 
 - [#236](https://github.com/planttheidea/fast-equals/pull/236) - Fixed `URL` comparisons treating some different URLs as
