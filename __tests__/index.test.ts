@@ -339,6 +339,55 @@ describe('Github issues', () => {
       expect(customEqual(createSelfReferential(1), createSelfReferential(2))).toBe(false);
     }
   });
+
+  test('issue 241 - strict circular custom comparators can delegate to the defaults they receive', () => {
+    // The replaced comparator is wrapped with `createIsCircular`. If the default it delegates to also
+    // tracked the pair, it would find the pair already tracked and skip comparing own properties.
+    const customEqual = createCustomEqual({
+      strict: true,
+      circular: true,
+      createCustomConfig: ({ areDatesEqual, areRegExpsEqual }) => ({
+        areDatesEqual: (a, b, state) => areDatesEqual(a, b, state),
+        areRegExpsEqual: (a, b, state) => areRegExpsEqual(a, b, state),
+      }),
+    });
+
+    const makers: Array<() => object> = [() => new Date(0), () => /foo/g];
+
+    for (const make of makers) {
+      const createSelfReferential = (meta: number) => {
+        const value = make() as Record<string, unknown>;
+        value.self = value;
+        value.meta = meta;
+        return value;
+      };
+
+      expect(customEqual(createSelfReferential(1), createSelfReferential(1))).toBe(true);
+      expect(customEqual(createSelfReferential(1), createSelfReferential(2))).toBe(false);
+    }
+  });
+
+  test('strict circular default comparators only track values with own properties', () => {
+    const cache = new WeakMap<object, unknown>();
+    const set = vi.spyOn(cache, 'set');
+
+    const customEqual = createCustomEqual({ strict: true, circular: true, createState: () => ({ cache }) });
+
+    const a = [new Date(0), /foo/g, new Uint8Array([1]), new String('foo')];
+    const b = [new Date(0), /foo/g, new Uint8Array([1]), new String('foo')];
+
+    expect(customEqual(a, b)).toBe(true);
+    // Only the arrays themselves are tracked.
+    expect(set).toHaveBeenCalledTimes(2);
+
+    set.mockClear();
+
+    const date = Object.assign(new Date(0), { meta: 1 });
+
+    expect(customEqual([date], [Object.assign(new Date(0), { meta: 1 })])).toBe(true);
+    // The arrays, and the dates once they are known to have own properties.
+    expect(set).toHaveBeenCalledTimes(4);
+  });
 });
 
 describe('circular', () => {

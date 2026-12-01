@@ -1,11 +1,14 @@
 import {
   areArrayBuffersEqual as areArrayBuffersEqualDefault,
   areArrayBuffersEqualStrict as areArrayBuffersEqualStrictDefault,
+  areArrayBuffersEqualStrictCircular,
   areArraysEqual as areArraysEqualDefault,
   areDataViewsEqual as areDataViewsEqualDefault,
   areDataViewsEqualStrict as areDataViewsEqualStrictDefault,
+  areDataViewsEqualStrictCircular,
   areDatesEqual as areDatesEqualDefault,
   areDatesEqualStrict as areDatesEqualStrictDefault,
+  areDatesEqualStrictCircular,
   areErrorsEqual as areErrorsEqualDefault,
   areErrorsEqualStrict as areErrorsEqualStrictDefault,
   areMapsEqual as areMapsEqualDefault,
@@ -14,16 +17,21 @@ import {
   areObjectsEqualStrict as areObjectsEqualStrictDefault,
   arePrimitiveWrappersEqual as arePrimitiveWrappersEqualDefault,
   arePrimitiveWrappersEqualStrict as arePrimitiveWrappersEqualStrictDefault,
+  arePrimitiveWrappersEqualStrictCircular,
   areRegExpsEqual as areRegExpsEqualDefault,
   areRegExpsEqualStrict as areRegExpsEqualStrictDefault,
+  areRegExpsEqualStrictCircular,
   areSetsEqual as areSetsEqualDefault,
   areSetsEqualStrict as areSetsEqualStrictDefault,
   areTypedArraysEqual as areTypedArraysEqualDefault,
   areTypedArraysEqualStrict as areTypedArraysEqualStrictDefault,
+  areTypedArraysEqualStrictCircular,
   areUrlSearchParamsEqual as areUrlSearchParamsEqualDefault,
   areUrlSearchParamsEqualStrict as areUrlSearchParamsEqualStrictDefault,
+  areUrlSearchParamsEqualStrictCircular,
   areUrlsEqual as areUrlsEqualDefault,
   areUrlsEqualStrict as areUrlsEqualStrictDefault,
+  areUrlsEqualStrictCircular,
   sameValueEqual,
   strictEqual,
 } from './equals.js';
@@ -270,16 +278,44 @@ export function createEqualityComparatorConfig<Meta>({
 
     if (strict) {
       // Certain objects only have a circular concern in strict mode, as that is the only time that
-      // their own properties are compared.
+      // their own properties are compared. These rarely have own properties beyond their intrinsic
+      // ones, so when the default is untouched it is swapped for a variant that only tracks the pair
+      // once it has some, keeping the cost of tracking off the common case. When replaced, the
+      // comparator is wrapped instead. The variants are never handed to `createCustomConfig`, so a
+      // replacement that delegates to the default it received cannot track the same pair twice.
       config = Object.assign({}, config, {
-        areArrayBuffersEqual: createIsCircular(config.areArrayBuffersEqual),
-        areDataViewsEqual: createIsCircular(config.areDataViewsEqual),
-        areDatesEqual: createIsCircular(config.areDatesEqual),
-        arePrimitiveWrappersEqual: createIsCircular(config.arePrimitiveWrappersEqual),
-        areRegExpsEqual: createIsCircular(config.areRegExpsEqual),
-        areTypedArraysEqual: createIsCircular(config.areTypedArraysEqual),
-        areUrlSearchParamsEqual: createIsCircular(config.areUrlSearchParamsEqual),
-        areUrlsEqual: createIsCircular(config.areUrlsEqual),
+        areArrayBuffersEqual:
+          config.areArrayBuffersEqual === areArrayBuffersEqualStrictDefault
+            ? areArrayBuffersEqualStrictCircular
+            : createIsCircular(config.areArrayBuffersEqual),
+        areDataViewsEqual:
+          config.areDataViewsEqual === areDataViewsEqualStrictDefault
+            ? areDataViewsEqualStrictCircular
+            : createIsCircular(config.areDataViewsEqual),
+        areDatesEqual:
+          config.areDatesEqual === areDatesEqualStrictDefault
+            ? areDatesEqualStrictCircular
+            : createIsCircular(config.areDatesEqual),
+        arePrimitiveWrappersEqual:
+          config.arePrimitiveWrappersEqual === arePrimitiveWrappersEqualStrictDefault
+            ? arePrimitiveWrappersEqualStrictCircular
+            : createIsCircular(config.arePrimitiveWrappersEqual),
+        areRegExpsEqual:
+          config.areRegExpsEqual === areRegExpsEqualStrictDefault
+            ? areRegExpsEqualStrictCircular
+            : createIsCircular(config.areRegExpsEqual),
+        areTypedArraysEqual:
+          config.areTypedArraysEqual === areTypedArraysEqualStrictDefault
+            ? areTypedArraysEqualStrictCircular
+            : createIsCircular(config.areTypedArraysEqual),
+        areUrlSearchParamsEqual:
+          config.areUrlSearchParamsEqual === areUrlSearchParamsEqualStrictDefault
+            ? areUrlSearchParamsEqualStrictCircular
+            : createIsCircular(config.areUrlSearchParamsEqual),
+        areUrlsEqual:
+          config.areUrlsEqual === areUrlsEqualStrictDefault
+            ? areUrlsEqualStrictCircular
+            : createIsCircular(config.areUrlsEqual),
       });
     }
   }

@@ -1,4 +1,4 @@
-import type { AnyObject, PrimitiveWrapper, State, TypedArray } from './internalTypes.js';
+import type { AnyObject, EqualityComparator, PrimitiveWrapper, State, TypedArray } from './internalTypes.js';
 import {
   areOwnPropertiesEqualStrict,
   areSortedPairsEqual,
@@ -17,6 +17,27 @@ const MAX_SCANNED_PROPERTIES = 64;
 const { getOwnPropertyDescriptor, keys } = Object;
 const { propertyIsEnumerable } = Object.prototype;
 const { valueOf: stringValueOf } = String.prototype;
+
+/**
+ * Create a strict comparator for types whose own properties are all compared after the value
+ * (`ArrayBuffer`, `DataView`, `Date`, `URL`, `URLSearchParams`), from the comparator for the value.
+ *
+ * @note
+ * Each type gets two comparators from this: the standard one (`circular` is `false`), which is also
+ * the default handed to `createCustomConfig`, and one that tracks circular references in the own
+ * properties (`circular` is `true`), used in its place in strict circular mode when the default has
+ * not been replaced. The circular ones must never be handed to `createCustomConfig`: a replacement is
+ * wrapped with `createIsCircular`, so if it delegated to one, the pair would already be tracked and
+ * the own properties would not be compared.
+ */
+function createStrictComparatorDefault<Item extends AnyObject>(
+  areItemsEqual: EqualityComparator<any>,
+  circular: boolean,
+) {
+  return function (a: Item, b: Item, state: State<any>): boolean {
+    return areItemsEqual(a, b, state) && areOwnPropertiesEqualStrict(a, b, state, 0, 0, circular);
+  };
+}
 
 /**
  * Whether the values passed are equal based on a [SameValue](https://262.ecma-international.org/7.0/#sec-samevalue) basis.
@@ -65,9 +86,15 @@ export function areArrayBuffersEqual(a: ArrayBuffer, b: ArrayBuffer): boolean {
 /**
  * Whether the array buffers are equal in value with strict property checking.
  */
-export function areArrayBuffersEqualStrict(a: ArrayBuffer, b: ArrayBuffer, state: State<any>): boolean {
-  return areArrayBuffersEqual(a, b) && areOwnPropertiesEqualStrict(a, b, state, 0, 0);
-}
+export const areArrayBuffersEqualStrict = createStrictComparatorDefault<ArrayBuffer>(areArrayBuffersEqual, false);
+
+/**
+ * Same as `areArrayBuffersEqualStrict`, tracking circular references in its own properties.
+ */
+export const areArrayBuffersEqualStrictCircular = createStrictComparatorDefault<ArrayBuffer>(
+  areArrayBuffersEqual,
+  true,
+);
 
 /**
  * Whether the arrays are equal in value.
@@ -104,9 +131,12 @@ export function areDataViewsEqual(a: DataView, b: DataView): boolean {
 /**
  * Whether the dataviews are equal in value with strict property checking.
  */
-export function areDataViewsEqualStrict(a: DataView, b: DataView, state: State<any>): boolean {
-  return areDataViewsEqual(a, b) && areOwnPropertiesEqualStrict(a, b, state, 0, 0);
-}
+export const areDataViewsEqualStrict = createStrictComparatorDefault<DataView>(areDataViewsEqual, false);
+
+/**
+ * Same as `areDataViewsEqualStrict`, tracking circular references in its own properties.
+ */
+export const areDataViewsEqualStrictCircular = createStrictComparatorDefault<DataView>(areDataViewsEqual, true);
 
 /**
  * Whether the dates passed are equal in value.
@@ -118,9 +148,12 @@ export function areDatesEqual(a: Date, b: Date): boolean {
 /**
  * Whether the dates passed are equal in value with strict property checking.
  */
-export function areDatesEqualStrict(a: Date, b: Date, state: State<any>): boolean {
-  return areDatesEqual(a, b) && areOwnPropertiesEqualStrict(a, b, state, 0, 0);
-}
+export const areDatesEqualStrict = createStrictComparatorDefault<Date>(areDatesEqual, false);
+
+/**
+ * Same as `areDatesEqualStrict`, tracking circular references in its own properties.
+ */
+export const areDatesEqualStrictCircular = createStrictComparatorDefault<Date>(areDatesEqual, true);
 
 /**
  * Whether the errors passed are equal in value.
@@ -350,6 +383,25 @@ export function arePrimitiveWrappersEqual(a: PrimitiveWrapper, b: PrimitiveWrapp
 }
 
 /**
+ * Create the strict comparator for primitive wrappers, with or without circular tracking of the own
+ * properties. See `createStrictComparatorDefault` for how the two are used.
+ */
+function createStrictComparatorPrimitiveWrappers(circular: boolean) {
+  return function (a: PrimitiveWrapper, b: PrimitiveWrapper, state: State<any>): boolean {
+    const value = a.valueOf();
+
+    if (!sameValueEqual(value, b.valueOf())) {
+      return false;
+    }
+
+    // `length` follows the characters, so a native `String` wrapper without other own properties has one more.
+    return typeof value === 'string' && a.valueOf === stringValueOf && b.valueOf === stringValueOf
+      ? areOwnPropertiesEqualStrict(a, b, state, value.length, value.length + 1, circular)
+      : areOwnPropertiesEqualStrict(a, b, state, 0, 0, circular);
+  };
+}
+
+/**
  * Whether the primitive wrappers passed are equal in value with strict property checking.
  *
  * @note
@@ -358,24 +410,51 @@ export function arePrimitiveWrappersEqual(a: PrimitiveWrapper, b: PrimitiveWrapp
  * value comes from the native `valueOf`. Otherwise (overridden or cross-realm `valueOf`) the value
  * may not reflect the characters, so they are compared as properties.
  */
-export function arePrimitiveWrappersEqualStrict(a: PrimitiveWrapper, b: PrimitiveWrapper, state: State<any>): boolean {
-  const value = a.valueOf();
+export const arePrimitiveWrappersEqualStrict = createStrictComparatorPrimitiveWrappers(false);
 
-  if (!sameValueEqual(value, b.valueOf())) {
-    return false;
-  }
-
-  // `length` follows the characters, so a native `String` wrapper without other own properties has one more.
-  return typeof value === 'string' && a.valueOf === stringValueOf && b.valueOf === stringValueOf
-    ? areOwnPropertiesEqualStrict(a, b, state, value.length, value.length + 1)
-    : areOwnPropertiesEqualStrict(a, b, state, 0, 0);
-}
+/**
+ * Same as `arePrimitiveWrappersEqualStrict`, tracking circular references in its own properties.
+ */
+export const arePrimitiveWrappersEqualStrictCircular = createStrictComparatorPrimitiveWrappers(true);
 
 /**
  * Whether the regexps passed are equal in value.
  */
 export function areRegExpsEqual(a: RegExp, b: RegExp): boolean {
   return a.source === b.source && a.flags === b.flags;
+}
+
+/**
+ * Create the strict comparator for regexps, with or without circular tracking of the own properties.
+ * See `createStrictComparatorDefault` for how the two are used.
+ */
+function createStrictComparatorRegExp<Item extends RegExp>(circular: boolean) {
+  return function (a: Item, b: Item, state: State<any>): boolean {
+    if (!areRegExpsEqual(a, b)) {
+      return false;
+    }
+
+    // Environments that predate (or polyfill around) `lastIndex` being an own property may not have
+    // it, in which case there is nothing to shortcut and every own property is compared.
+    const descriptorA = getOwnPropertyDescriptor(a, 'lastIndex');
+    const descriptorB = getOwnPropertyDescriptor(b, 'lastIndex');
+
+    return areOwnPropertiesEqualStrict(
+      a,
+      b,
+      state,
+      0,
+      descriptorA
+        && descriptorB
+        && a.lastIndex === b.lastIndex
+        && descriptorA.configurable === descriptorB.configurable
+        && descriptorA.enumerable === descriptorB.enumerable
+        && descriptorA.writable === descriptorB.writable
+        ? 1
+        : 0,
+      circular,
+    );
+  };
 }
 
 /**
@@ -387,31 +466,12 @@ export function areRegExpsEqual(a: RegExp, b: RegExp): boolean {
  * writability, or there are other own properties, every own property is compared (including
  * `lastIndex`, since index properties may be listed before it).
  */
-export function areRegExpsEqualStrict(a: RegExp, b: RegExp, state: State<any>): boolean {
-  if (!areRegExpsEqual(a, b)) {
-    return false;
-  }
+export const areRegExpsEqualStrict = createStrictComparatorRegExp(false);
 
-  // Environments that predate (or polyfill around) `lastIndex` being an own property may not have
-  // it, in which case there is nothing to shortcut and every own property is compared.
-  const descriptorA = getOwnPropertyDescriptor(a, 'lastIndex');
-  const descriptorB = getOwnPropertyDescriptor(b, 'lastIndex');
-
-  return areOwnPropertiesEqualStrict(
-    a,
-    b,
-    state,
-    0,
-    descriptorA
-      && descriptorB
-      && a.lastIndex === b.lastIndex
-      && descriptorA.configurable === descriptorB.configurable
-      && descriptorA.enumerable === descriptorB.enumerable
-      && descriptorA.writable === descriptorB.writable
-      ? 1
-      : 0,
-  );
-}
+/**
+ * Same as `areRegExpsEqualStrict`, tracking circular references in its own properties.
+ */
+export const areRegExpsEqualStrictCircular = createStrictComparatorRegExp(true);
 
 /**
  * Whether the search params passed are equal in value.
@@ -442,9 +502,18 @@ export function areUrlSearchParamsEqual(a: URLSearchParams, b: URLSearchParams):
 /**
  * Whether the search params passed are equal in value with strict property checking.
  */
-export function areUrlSearchParamsEqualStrict(a: URLSearchParams, b: URLSearchParams, state: State<any>): boolean {
-  return areUrlSearchParamsEqual(a, b) && areOwnPropertiesEqualStrict(a, b, state, 0, 0);
-}
+export const areUrlSearchParamsEqualStrict = createStrictComparatorDefault<URLSearchParams>(
+  areUrlSearchParamsEqual,
+  false,
+);
+
+/**
+ * Same as `areUrlSearchParamsEqualStrict`, tracking circular references in its own properties.
+ */
+export const areUrlSearchParamsEqualStrictCircular = createStrictComparatorDefault<URLSearchParams>(
+  areUrlSearchParamsEqual,
+  true,
+);
 
 /**
  * Whether the `Set`s are equal in value.
@@ -553,6 +622,16 @@ export function areTypedArraysEqual(a: TypedArray, b: TypedArray) {
 }
 
 /**
+ * Create the strict comparator for TypedArrays, with or without circular tracking of the own
+ * properties. See `createStrictComparatorDefault` for how the two are used.
+ */
+function createStrictComparatorTypedArray(circular: boolean) {
+  return function (a: TypedArray, b: TypedArray, state: State<any>): boolean {
+    return areTypedArraysEqual(a, b) && areOwnPropertiesEqualStrict(a, b, state, a.length, a.length, circular);
+  };
+}
+
+/**
  * Whether the TypedArray instances are equal in value with strict property checking.
  *
  * @note
@@ -560,9 +639,12 @@ export function areTypedArraysEqual(a: TypedArray, b: TypedArray) {
  * spec. They are compared once by `areTypedArraysEqual`, so only the own properties after them
  * (including symbols) are compared with strict property checking.
  */
-export function areTypedArraysEqualStrict(a: TypedArray, b: TypedArray, state: State<any>): boolean {
-  return areTypedArraysEqual(a, b) && areOwnPropertiesEqualStrict(a, b, state, a.length, a.length);
-}
+export const areTypedArraysEqualStrict = createStrictComparatorTypedArray(false);
+
+/**
+ * Same as `areTypedArraysEqualStrict`, tracking circular references in its own properties.
+ */
+export const areTypedArraysEqualStrictCircular = createStrictComparatorTypedArray(true);
 
 /**
  * Whether the URL instances are equal in value.
@@ -619,6 +701,9 @@ export function areUrlsEqual(a: URL, b: URL): boolean {
 /**
  * Whether the URL instances are equal in value with strict property checking.
  */
-export function areUrlsEqualStrict(a: URL, b: URL, state: State<any>): boolean {
-  return areUrlsEqual(a, b) && areOwnPropertiesEqualStrict(a, b, state, 0, 0);
-}
+export const areUrlsEqualStrict = createStrictComparatorDefault<URL>(areUrlsEqual, false);
+
+/**
+ * Same as `areUrlsEqualStrict`, tracking circular references in its own properties.
+ */
+export const areUrlsEqualStrictCircular = createStrictComparatorDefault<URL>(areUrlsEqual, true);

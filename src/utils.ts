@@ -4,6 +4,50 @@ const { getOwnPropertyDescriptor, getOwnPropertyNames, getOwnPropertySymbols } =
 const { hasOwnProperty, toString } = Object.prototype;
 
 /**
+ * Compare the pair while it is tracked in the cache, so that reaching it again further down returns
+ * whether it was reached as the same pair rather than recursing. This is the single implementation
+ * of circular tracking, shared by `createIsCircular` and `areOwnPropertiesEqualStrict`.
+ */
+function areCircularItemsEqual(
+  a: any,
+  b: any,
+  state: CircularState<Cache<any, any>>,
+  areItemsEqual: (a: any, b: any, state: CircularState<Cache<any, any>>, start: number) => boolean,
+  start: number,
+): boolean {
+  const { cache } = state;
+
+  const cachedA = cache.get(a);
+  const cachedB = cache.get(b);
+
+  if (cachedA && cachedB) {
+    return cachedA === b && cachedB === a;
+  }
+
+  cache.set(a, b);
+  cache.set(b, a);
+
+  const result = areItemsEqual(a, b, state, start);
+
+  // Either object may already be paired with another further up the stack (a `Set` / `Map` trying
+  // candidates, or a shared reference). Restoring that pairing, rather than deleting it, keeps the
+  // outer comparison able to detect its own cycle once this one returns.
+  if (cachedA) {
+    cache.set(a, cachedA);
+  } else {
+    cache.delete(a);
+  }
+
+  if (cachedB) {
+    cache.set(b, cachedB);
+  } else {
+    cache.delete(b);
+  }
+
+  return result;
+}
+
+/**
  * Whether the own properties from `end` onward are equal with strict property checking, where the
  * caller has already verified that both objects have the same number of own properties.
  */
@@ -60,9 +104,10 @@ export function areStrictPropertiesEqual(
  * and otherwise every property from `start` is compared.
  *
  * @note
- * The own properties can reference the object itself, so in strict circular mode the comparators
- * calling this are wrapped with `createIsCircular`, which keeps all circular tracking in one place
- * (including when a custom comparator replaces one of them).
+ * When `circular` is `true`, the pair is tracked for circular references, but only once it is known
+ * to have own properties beyond the intrinsic ones. These objects rarely have any, so the common case
+ * never touches the cache. Only the default strict comparators used in strict circular mode pass
+ * `true`; replaced comparators are wrapped with `createIsCircular` instead.
  */
 export function areOwnPropertiesEqualStrict(
   a: AnyObject,
@@ -70,14 +115,22 @@ export function areOwnPropertiesEqualStrict(
   state: State<any>,
   start: number,
   intrinsic: number,
+  circular: boolean,
 ): boolean {
   const properties = getOwnKeys(a);
   const { length } = properties;
 
-  return (
-    getOwnKeys(b).length === length
-    && (length === intrinsic || areStrictPropertiesEqual(a, b, state, properties, start))
-  );
+  if (getOwnKeys(b).length !== length) {
+    return false;
+  }
+
+  if (length === intrinsic) {
+    return true;
+  }
+
+  return circular
+    ? areCircularItemsEqual(a, b, state as CircularState<Cache<any, any>>, areStrictPropertiesFrom, start)
+    : areStrictPropertiesEqual(a, b, state, properties, start);
 }
 
 /**
@@ -93,37 +146,17 @@ export function createIsCircular<AreItemsEqual extends EqualityComparator<any>>(
       return areItemsEqual(a, b, state);
     }
 
-    const { cache } = state;
-
-    const cachedA = cache.get(a);
-    const cachedB = cache.get(b);
-
-    if (cachedA && cachedB) {
-      return cachedA === b && cachedB === a;
-    }
-
-    cache.set(a, b);
-    cache.set(b, a);
-
-    const result = areItemsEqual(a, b, state);
-
-    // Either object may already be paired with another further up the stack (a `Set` / `Map` trying
-    // candidates, or a shared reference). Restoring that pairing, rather than deleting it, keeps the
-    // outer comparison able to detect its own cycle once this one returns.
-    if (cachedA) {
-      cache.set(a, cachedA);
-    } else {
-      cache.delete(a);
-    }
-
-    if (cachedB) {
-      cache.set(b, cachedB);
-    } else {
-      cache.delete(b);
-    }
-
-    return result;
+    return areCircularItemsEqual(a, b, state, areItemsEqual, 0);
   } as AreItemsEqual;
+}
+
+/**
+ * Whether the own properties from `start` onward are equal with strict property checking, in the
+ * shape `areCircularItemsEqual` calls. The keys are read again, which only happens for objects with own
+ * properties beyond their intrinsic ones.
+ */
+function areStrictPropertiesFrom(a: AnyObject, b: AnyObject, state: State<any>, start: number): boolean {
+  return areStrictPropertiesEqual(a, b, state, getOwnKeys(a), start);
 }
 
 /**
