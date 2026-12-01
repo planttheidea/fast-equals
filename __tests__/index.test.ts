@@ -165,6 +165,51 @@ describe('circular', () => {
 
       expect(circularDeepEqual(left, right)).toBe(true);
     });
+
+    it('should keep tracking a pair after one side is compared against another object', () => {
+      // Comparing `a.q` with `b1.q` pairs `a` with `b2` while `a` is still paired with `b1` further
+      // up the stack. That outer pairing must survive, or `a.p` vs `b1.p` recurses without bound.
+      const a: any = {};
+      a.p = a;
+      a.q = a;
+
+      const b2: any = {};
+      b2.p = b2;
+      b2.q = b2;
+
+      const b1: any = { q: b2 };
+      b1.p = b1;
+
+      expect(circularDeepEqual(a, b1)).toBe(true);
+    });
+
+    it('should keep tracking a pair after a failed candidate in a Set', () => {
+      // The `Set` tries `left` against `{ value: 1 }` first, which fails. That attempt must not drop the
+      // `left` / `right` pairing, or `left.self` vs `right.self` recurses without bound.
+      interface SelfReferential {
+        self?: SelfReferential;
+        set?: Set<SelfReferential>;
+        value: number;
+      }
+
+      const createSelfReferential = (): SelfReferential => {
+        const value: SelfReferential = { value: 0 };
+        value.self = value;
+        return value;
+      };
+
+      const left = createSelfReferential();
+      const right = createSelfReferential();
+
+      left.set = new Set([left, { value: 1 }]);
+      right.set = new Set([{ value: 1 }, right]);
+
+      expect(circularDeepEqual(left, right)).toBe(true);
+
+      right.set = new Set([{ value: 2 }, right]);
+
+      expect(circularDeepEqual(left, right)).toBe(false);
+    });
   });
 
   describe('circularShallowEqual', () => {
