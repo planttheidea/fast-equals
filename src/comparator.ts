@@ -262,11 +262,19 @@ export function createEqualityComparatorConfig<Meta>({
     // Errors are included because comparing `cause` and own properties by value means an error
     // that references itself would otherwise recurse without bound.
     config = Object.assign({}, config, {
+      areArrayBuffersEqual: createIsCircular(config.areArrayBuffersEqual),
       areArraysEqual: createIsCircular(config.areArraysEqual),
+      areDataViewsEqual: createIsCircular(config.areDataViewsEqual),
+      areDatesEqual: createIsCircular(config.areDatesEqual),
       areErrorsEqual: createIsCircular(config.areErrorsEqual),
       areMapsEqual: createIsCircular(config.areMapsEqual),
       areObjectsEqual: createIsCircular(config.areObjectsEqual),
+      arePrimitiveWrappersEqual: createIsCircular(config.arePrimitiveWrappersEqual),
+      areRegExpsEqual: createIsCircular(config.areRegExpsEqual),
       areSetsEqual: createIsCircular(config.areSetsEqual),
+      areTypedArraysEqual: createIsCircular(config.areTypedArraysEqual),
+      areUrlSearchParamsEqual: createIsCircular(config.areUrlSearchParamsEqual),
+      areUrlsEqual: createIsCircular(config.areUrlsEqual),
     });
   }
 

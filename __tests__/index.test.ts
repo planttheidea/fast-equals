@@ -286,6 +286,27 @@ describe('Github issues', () => {
     expect(customEqual(a, b)).toBe(true);
     expect(customEqual(a, c)).toBe(false);
   });
+
+  test('issue 241 - strict circular equality comparator does not throw', () => {
+    type SelfReferentialDate = Date & { self: Date };
+
+    const customEqual = createCustomEqual({
+      strict: true,
+      circular: true,
+      createCustomConfig: ({ areObjectsEqual }) => ({
+        areDatesEqual: areObjectsEqual,
+      }),
+    });
+
+    const a = new Date(0) as SelfReferentialDate;
+    a.self = a;
+
+    const b = new Date(0) as SelfReferentialDate;
+    b.self = b;
+
+    expect(() => customEqual(a, b)).not.toThrow();
+    expect(customEqual(a, b)).toBe(true);
+  });
 });
 
 describe('circular', () => {

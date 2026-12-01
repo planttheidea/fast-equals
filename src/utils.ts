@@ -75,36 +75,10 @@ export function areOwnPropertiesEqualStrict(
   const properties = getOwnKeys(a);
   const length = properties.length;
 
-  if (getOwnKeys(b).length !== length) {
-    return false;
-  }
-
-  if (length === intrinsic) {
-    return true;
-  }
-
-  const cache = state.cache;
-
-  if (!cache) {
-    return areStrictPropertiesEqual(a, b, state, properties, start);
-  }
-
-  const cachedA = cache.get(a);
-  const cachedB = cache.get(b);
-
-  if (cachedA && cachedB) {
-    return cachedA === b && cachedB === a;
-  }
-
-  cache.set(a, b);
-  cache.set(b, a);
-
-  const result = areStrictPropertiesEqual(a, b, state, properties, start);
-
-  cache.delete(a);
-  cache.delete(b);
-
-  return result;
+  return (
+    getOwnKeys(b).length === length
+    && (length === intrinsic || areStrictPropertiesEqual(a, b, state, properties, start))
+  );
 }
 
 /**
