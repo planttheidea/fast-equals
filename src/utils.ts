@@ -73,7 +73,7 @@ export function areOwnPropertiesEqualStrict(
   intrinsic: number,
 ): boolean {
   const properties = getOwnKeys(a);
-  const length = properties.length;
+  const { length } = properties;
 
   return (
     getOwnKeys(b).length === length
