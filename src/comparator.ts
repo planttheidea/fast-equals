@@ -262,20 +262,27 @@ export function createEqualityComparatorConfig<Meta>({
     // Errors are included because comparing `cause` and own properties by value means an error
     // that references itself would otherwise recurse without bound.
     config = Object.assign({}, config, {
-      areArrayBuffersEqual: createIsCircular(config.areArrayBuffersEqual),
       areArraysEqual: createIsCircular(config.areArraysEqual),
-      areDataViewsEqual: createIsCircular(config.areDataViewsEqual),
-      areDatesEqual: createIsCircular(config.areDatesEqual),
       areErrorsEqual: createIsCircular(config.areErrorsEqual),
       areMapsEqual: createIsCircular(config.areMapsEqual),
       areObjectsEqual: createIsCircular(config.areObjectsEqual),
-      arePrimitiveWrappersEqual: createIsCircular(config.arePrimitiveWrappersEqual),
-      areRegExpsEqual: createIsCircular(config.areRegExpsEqual),
       areSetsEqual: createIsCircular(config.areSetsEqual),
-      areTypedArraysEqual: createIsCircular(config.areTypedArraysEqual),
-      areUrlSearchParamsEqual: createIsCircular(config.areUrlSearchParamsEqual),
-      areUrlsEqual: createIsCircular(config.areUrlsEqual),
     });
+
+    if (strict) {
+      // Certain objects only have a circular concern in strict mode, as that is the only time that
+      // their own properties are compared.
+      config = Object.assign({}, config, {
+        areArrayBuffersEqual: createIsCircular(config.areArrayBuffersEqual),
+        areDataViewsEqual: createIsCircular(config.areDataViewsEqual),
+        areDatesEqual: createIsCircular(config.areDatesEqual),
+        arePrimitiveWrappersEqual: createIsCircular(config.arePrimitiveWrappersEqual),
+        areRegExpsEqual: createIsCircular(config.areRegExpsEqual),
+        areTypedArraysEqual: createIsCircular(config.areTypedArraysEqual),
+        areUrlSearchParamsEqual: createIsCircular(config.areUrlSearchParamsEqual),
+        areUrlsEqual: createIsCircular(config.areUrlsEqual),
+      });
+    }
   }
 
   return config;
