@@ -17,6 +17,9 @@ const MAX_SCANNED_PROPERTIES = 64;
 const { getOwnPropertyDescriptor, keys } = Object;
 const { propertyIsEnumerable } = Object.prototype;
 const { valueOf: stringValueOf } = String.prototype;
+const mapEntries = typeof Map === 'undefined' ? undefined : Map.prototype.entries;
+const mapGet = typeof Map === 'undefined' ? undefined : Map.prototype.get;
+const mapHas = typeof Map === 'undefined' ? undefined : Map.prototype.has;
 const setHas = typeof Set === 'undefined' ? undefined : Set.prototype.has;
 const setValues = typeof Set === 'undefined' ? undefined : Set.prototype.values;
 
@@ -321,6 +324,55 @@ export function areMapsEqual(a: Map<any, any>, b: Map<any, any>, state: State<an
  */
 export function areMapsEqualStrict(a: Map<any, any>, b: Map<any, any>, state: State<any>): boolean {
   return areMapsEqual(a, b, state) && areObjectsEqualStrict(a, b, state);
+}
+
+/**
+ * Whether the `Map`s have the same keys and shallowly equal values.
+ */
+export function areMapsShallowEqual<Meta>(
+  a: Map<unknown, unknown>,
+  b: Map<unknown, unknown>,
+  state: State<Meta>,
+): boolean {
+  const size = a.size;
+
+  if (size !== b.size) {
+    return false;
+  }
+
+  if (!size) {
+    return true;
+  }
+
+  // Native iteration guarantees unique keys and canonicalizes signed-zero keys. Overridden or
+  // cross-realm iteration is left to the matching comparator, which also handles projected entries.
+  if (!mapGet || !mapHas || a.entries !== mapEntries || b.entries !== mapEntries) {
+    return areMapsEqual(a, b, state);
+  }
+
+  const iterator = a.entries();
+
+  for (let item = iterator.next(); !item.done; item = iterator.next()) {
+    const entry = item.value;
+
+    // `get` alone cannot distinguish a missing key from an entry whose value is undefined.
+    if (!mapHas.call(b, entry[0]) || !sameValueEqual(entry[1], mapGet.call(b, entry[0]))) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Whether the `Map`s have shallowly equal entries and equal own properties.
+ */
+export function areMapsShallowEqualStrict<Meta>(
+  a: Map<unknown, unknown>,
+  b: Map<unknown, unknown>,
+  state: State<Meta>,
+): boolean {
+  return areMapsShallowEqual(a, b, state) && areObjectsEqualStrict(a, b, state);
 }
 
 /**

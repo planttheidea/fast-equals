@@ -4,7 +4,13 @@ import {
   createInternalEqualityComparator,
   createIsEqual,
 } from './comparator.js';
-import { areSetsShallowEqual, areSetsShallowEqualStrict, sameValueEqual } from './equals.js';
+import {
+  areMapsShallowEqual,
+  areMapsShallowEqualStrict,
+  areSetsShallowEqual,
+  areSetsShallowEqualStrict,
+  sameValueEqual,
+} from './equals.js';
 import type { CustomEqualCreatorOptions } from './internalTypes.js';
 
 export { sameValueEqual, sameValueZeroEqual, strictEqual } from './equals.js';
@@ -47,7 +53,7 @@ export const strictCircularDeepEqual = createCustomEqual({
  * Whether the items passed are shallowly-equal in value.
  */
 export const shallowEqual = createCustomEqual({
-  createCustomConfig: () => ({ areSetsEqual: areSetsShallowEqual }),
+  createCustomConfig: () => ({ areMapsEqual: areMapsShallowEqual, areSetsEqual: areSetsShallowEqual }),
   createInternalComparator: () => sameValueEqual,
 });
 
@@ -56,7 +62,7 @@ export const shallowEqual = createCustomEqual({
  */
 export const strictShallowEqual = createCustomEqual({
   strict: true,
-  createCustomConfig: () => ({ areSetsEqual: areSetsShallowEqualStrict }),
+  createCustomConfig: () => ({ areMapsEqual: areMapsShallowEqualStrict, areSetsEqual: areSetsShallowEqualStrict }),
   createInternalComparator: () => sameValueEqual,
 });
 
@@ -65,7 +71,7 @@ export const strictShallowEqual = createCustomEqual({
  */
 export const circularShallowEqual = createCustomEqual({
   circular: true,
-  createCustomConfig: () => ({ areSetsEqual: areSetsShallowEqual }),
+  createCustomConfig: () => ({ areMapsEqual: areMapsShallowEqual, areSetsEqual: areSetsShallowEqual }),
   createInternalComparator: () => sameValueEqual,
 });
 
@@ -75,7 +81,7 @@ export const circularShallowEqual = createCustomEqual({
  */
 export const strictCircularShallowEqual = createCustomEqual({
   circular: true,
-  createCustomConfig: () => ({ areSetsEqual: areSetsShallowEqualStrict }),
+  createCustomConfig: () => ({ areMapsEqual: areMapsShallowEqualStrict, areSetsEqual: areSetsShallowEqualStrict }),
   createInternalComparator: () => sameValueEqual,
   strict: true,
 });
