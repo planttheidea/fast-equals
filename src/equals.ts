@@ -17,6 +17,8 @@ const MAX_SCANNED_PROPERTIES = 64;
 const { getOwnPropertyDescriptor, keys } = Object;
 const { propertyIsEnumerable } = Object.prototype;
 const { valueOf: stringValueOf } = String.prototype;
+const setHas = typeof Set === 'undefined' ? undefined : Set.prototype.has;
+const setValues = typeof Set === 'undefined' ? undefined : Set.prototype.values;
 
 /**
  * Create a strict comparator for types whose own properties are all compared after the value
@@ -579,6 +581,45 @@ export function areSetsEqual(a: Set<any>, b: Set<any>, state: State<any>): boole
  */
 export function areSetsEqualStrict(a: Set<any>, b: Set<any>, state: State<any>): boolean {
   return areSetsEqual(a, b, state) && areObjectsEqualStrict(a, b, state);
+}
+
+/**
+ * Whether the `Set`s have the same members by identity, without comparing nested values.
+ */
+export function areSetsShallowEqual<Meta>(a: Set<unknown>, b: Set<unknown>, state: State<Meta>): boolean {
+  const size = a.size;
+
+  if (size !== b.size) {
+    return false;
+  }
+
+  if (!size) {
+    return true;
+  }
+
+  // Native iteration guarantees unique entries and canonicalizes signed zero. Overridden or
+  // cross-realm iteration is left to the matching comparator, which also handles projected values.
+  if (!setHas || a.values !== setValues || b.values !== setValues) {
+    return areSetsEqual(a, b, state);
+  }
+
+  const iterator = a.values();
+
+  for (let item = iterator.next(); !item.done; item = iterator.next()) {
+    // Use the intrinsic so an own `has` property cannot change membership comparison.
+    if (!setHas.call(b, item.value)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Whether the `Set`s have the same members by identity and equal own properties.
+ */
+export function areSetsShallowEqualStrict<Meta>(a: Set<unknown>, b: Set<unknown>, state: State<Meta>): boolean {
+  return areSetsShallowEqual(a, b, state) && areObjectsEqualStrict(a, b, state);
 }
 
 /**
