@@ -14,7 +14,7 @@ The following types are handled out-of-the-box:
 - `Promise` objects and then-ables
 - `Error` objects, including subclasses and their own properties
 - `URL` / `URLSearchParams` objects
-- Primitive wrappers (`new Boolean()` / `new Number()` / `new String()`, and boxed `BigInt`)
+- Primitive wrappers (`new Boolean()` / `new Number()` / `new String()`, and boxed `BigInt` / `Symbol`)
 - Custom class instances, including subclasses of native classes
 
 Methods are available for deep, shallow, [`SameValue`](https://262.ecma-international.org/7.0/#sec-samevalue),

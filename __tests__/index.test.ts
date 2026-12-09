@@ -1121,6 +1121,24 @@ describe('correctness fixes', () => {
       expect(deepEqual(BigInt(1), Object(BigInt(1)))).toBe(false);
       expect(deepEqual(Object(BigInt(1)), BigInt(1))).toBe(false);
     });
+
+    test.each([
+      { name: 'deepEqual', equal: deepEqual },
+      { name: 'strictDeepEqual', equal: strictDeepEqual },
+      { name: 'circularDeepEqual', equal: circularDeepEqual },
+      { name: 'strictCircularDeepEqual', equal: strictCircularDeepEqual },
+    ])('compares boxed `Symbol` values with $name', ({ equal }) => {
+      const symbol = Symbol('a');
+
+      expect(equal(Object(symbol), Object(symbol))).toBe(true);
+      expect(equal({ a: [Object(symbol)] }, { a: [Object(symbol)] })).toBe(true);
+      expect(equal(new Set([Object(symbol)]), new Set([Object(symbol)]))).toBe(true);
+      // Symbols are unique, so wrappers of different symbols are not equal, even with the same description.
+      expect(equal(Object(symbol), Object(Symbol('a')))).toBe(false);
+      expect(equal(Object(Symbol.for('a')), Object(Symbol.for('b')))).toBe(false);
+      expect(equal(symbol, Object(symbol))).toBe(false);
+      expect(equal(Object(symbol), symbol)).toBe(false);
+    });
   });
 
   describe('TypedArray', () => {
@@ -1266,6 +1284,8 @@ describe('correctness fixes', () => {
 describe('strict own properties on value types', () => {
   type Factory = () => AnyObject;
 
+  const boxedSymbol = Symbol('value');
+
   const strictModes = [
     { name: 'strictDeepEqual', equal: strictDeepEqual },
     { name: 'strictCircularDeepEqual', equal: strictCircularDeepEqual },
@@ -1283,6 +1303,7 @@ describe('strict own properties on value types', () => {
     { name: 'RegExp', create: () => /a+b/gi },
     { name: 'Set', create: () => new Set([1]) },
     { name: 'String wrapper', create: () => new String('abc') },
+    { name: 'Symbol wrapper', create: () => Object(boxedSymbol) as AnyObject },
     { name: 'TypedArray', create: () => new Uint8Array([1, 2]) },
     { name: 'URL', create: () => new URL('https://example.com/path?a=1') },
     { name: 'URLSearchParams', create: () => new URLSearchParams('a=1&b=2') },
@@ -1365,6 +1386,7 @@ describe('strict own properties on value types', () => {
           '[object RegExp]': 'areRegExpsEqual',
           '[object Set]': 'areSetsEqual',
           '[object String]': 'arePrimitiveWrappersEqual',
+          '[object Symbol]': 'arePrimitiveWrappersEqual',
           '[object Uint8Array]': 'areTypedArraysEqual',
           '[object URL]': 'areUrlsEqual',
           '[object URLSearchParams]': 'areUrlSearchParamsEqual',
