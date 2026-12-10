@@ -1,5 +1,20 @@
 # fast-equals CHANGELOG
 
+## 6.4.4
+
+- [#250](https://github.com/planttheidea/fast-equals/pull/249) - Fix boxed `Symbol` from being considered inequal, which
+  did not align with other primitive wrappers (thanks [@bardrop](https://github.com/bardrop))
+- [#247](https://github.com/planttheidea/fast-equals/pull/247) - Fix React/Preact elements not being compared
+  symmetrically (thanks [@anlonely](https://github.com/anlonely))
+
+## 5.4.8
+
+- [#250](https://github.com/planttheidea/fast-equals/pull/250) - Backport fix from
+  [#249](https://github.com/planttheidea/fast-equals/pull/249) for boxed `Symbol` not using primitive wrapper
+  comparator.
+- [#251](https://github.com/planttheidea/fast-equals/pull/251) - Backport fix from
+  [#247](https://github.com/planttheidea/fast-equals/pull/247) to ensure symmetry of React element equality.
+
 ## 6.4.3
 
 - [#242](https://github.com/planttheidea/fast-equals/pull/242) - Fixed custom comparators losing circular reference
