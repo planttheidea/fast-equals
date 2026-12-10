@@ -818,6 +818,17 @@ describe('correctness fixes', () => {
     const withHidden = <Value extends object>(object: Value, property: string, value: unknown) =>
       Object.defineProperty(object, property, { configurable: true, enumerable: false, value });
 
+    it.each(['_owner', '__o', '__v'])('ignores the value of %s without skipping the key check', (key) => {
+      const element = { $$typeof: Symbol.for('react.element'), type: 'div' };
+      const a = { ...element, [key]: 1 };
+      const b = { ...element, ref: null };
+
+      expect(deepEqual(a, b)).toBe(false);
+      expect(deepEqual(b, a)).toBe(false);
+      expect(deepEqual(a, withHidden(b, key, 1))).toBe(false);
+      expect(deepEqual(a, { [key]: 2, ...element })).toBe(true);
+    });
+
     it('compares objects with the same keys in a different order', () => {
       expect(deepEqual({ a: 1, b: 2, c: 3 }, { c: 3, b: 2, a: 1 })).toBe(true);
       expect(deepEqual({ a: 1, b: 2, c: 3 }, { c: 3, b: 2, a: 4 })).toBe(false);
