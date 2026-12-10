@@ -1,5 +1,11 @@
 # fast-equals CHANGELOG
 
+## 5.4.8
+
+- [#250](https://github.com/planttheidea/fast-equals/pull/250) - Backport fix from
+  [#249](https://github.com/planttheidea/fast-equals/pull/249) for boxed `Symbol` not using primitive wrapper
+  comparator.
+
 ## 5.4.7
 
 - [#243](https://github.com/planttheidea/fast-equals/pull/243) - Backport fix from

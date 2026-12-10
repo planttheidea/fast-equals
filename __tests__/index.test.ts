@@ -838,6 +838,24 @@ describe('correctness fixes', () => {
       expect(deepEqual(enumerable, hidden)).toBe(false);
       expect(deepEqual(hidden, enumerable)).toBe(false);
     });
+
+    it.each([
+      { name: 'deepEqual', equal: deepEqual },
+      { name: 'strictDeepEqual', equal: strictDeepEqual },
+      { name: 'circularDeepEqual', equal: circularDeepEqual },
+      { name: 'strictCircularDeepEqual', equal: strictCircularDeepEqual },
+    ])('compares boxed `Symbol` values with $name', ({ equal }) => {
+      const symbol = Symbol('a');
+
+      expect(equal(Object(symbol), Object(symbol))).toBe(true);
+      expect(equal({ a: [Object(symbol)] }, { a: [Object(symbol)] })).toBe(true);
+      expect(equal(new Set([Object(symbol)]), new Set([Object(symbol)]))).toBe(true);
+      // Symbols are unique, so wrappers of different symbols are not equal, even with the same description.
+      expect(equal(Object(symbol), Object(Symbol('a')))).toBe(false);
+      expect(equal(Object(Symbol.for('a')), Object(Symbol.for('b')))).toBe(false);
+      expect(equal(symbol, Object(symbol))).toBe(false);
+      expect(equal(Object(symbol), symbol)).toBe(false);
+    });
   });
   describe('TypedArray', () => {
     it('treats `NaN` as equal to itself, matching all other numeric comparisons', () => {
