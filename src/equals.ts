@@ -345,10 +345,6 @@ export function areObjectsEqual(a: AnyObject, b: AnyObject, state: State<any>): 
   while (index-- > 0) {
     property = properties[index]!;
 
-    if (isReactProperty(a, b, property)) {
-      continue;
-    }
-
     // Objects built the same way list their keys in the same order, in which case the key is
     // already known to be an own enumerable property of `b` and the lookup can be skipped.
     // Otherwise, `propertiesB` is exactly `b`'s own enumerable keys. Scanning it is faster than
@@ -357,7 +353,7 @@ export function areObjectsEqual(a: AnyObject, b: AnyObject, state: State<any>): 
     if (
       (property !== propertiesB[index]
         && !(isScannable ? propertiesB.includes(property) : propertyIsEnumerable.call(b, property)))
-      || !state.equals(a[property], b[property], property, property, a, b, state)
+      || (!isReactProperty(a, b, property) && !state.equals(a[property], b[property], property, property, a, b, state))
     ) {
       return false;
     }
