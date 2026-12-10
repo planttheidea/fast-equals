@@ -38,6 +38,7 @@ const OBJECT_TAG = '[object Object]';
 const REG_EXP_TAG = '[object RegExp]';
 const SET_TAG = '[object Set]';
 const STRING_TAG = '[object String]';
+const SYMBOL_TAG = '[object Symbol]';
 const TYPED_ARRAY_TAGS: Record<string, boolean> = {
   '[object Int8Array]': true,
   '[object Uint8Array]': true,
@@ -237,7 +238,7 @@ export function createEqualityComparator<Meta>({
     // As the penultimate fallback, check if the values passed are primitive wrappers. This
     // is very rare in modern JS, which is why it is deprioritized compared to all other object
     // types.
-    if (tag === BOOLEAN_TAG || tag === NUMBER_TAG || tag === STRING_TAG) {
+    if (tag === BOOLEAN_TAG || tag === NUMBER_TAG || tag === STRING_TAG || tag === SYMBOL_TAG) {
       return arePrimitiveWrappersEqual(a, b, state);
     }
 
