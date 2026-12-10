@@ -5,6 +5,8 @@
 - [#250](https://github.com/planttheidea/fast-equals/pull/250) - Backport fix from
   [#249](https://github.com/planttheidea/fast-equals/pull/249) for boxed `Symbol` not using primitive wrapper
   comparator.
+- [#251](https://github.com/planttheidea/fast-equals/pull/251) - Backport fix from
+  [#247](https://github.com/planttheidea/fast-equals/pull/247) to ensure symmetry of React element equality.
 
 ## 5.4.7
 
