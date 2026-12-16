@@ -17,6 +17,19 @@ const MAX_SCANNED_PROPERTIES = 64;
 const { getOwnPropertyDescriptor, keys } = Object;
 const { propertyIsEnumerable } = Object.prototype;
 const { valueOf: stringValueOf } = String.prototype;
+const mapEntries = typeof Map === 'undefined' ? undefined : Map.prototype.entries;
+const mapGet = typeof Map === 'undefined' ? undefined : Map.prototype.get;
+const mapHas = typeof Map === 'undefined' ? undefined : Map.prototype.has;
+const setHas = typeof Set === 'undefined' ? undefined : Set.prototype.has;
+const setValues = typeof Set === 'undefined' ? undefined : Set.prototype.values;
+
+/**
+ * Native collection lookup agrees with default deep equality for primitives. Functions are left
+ * with the object candidates so that this optimization is limited to primitive keys and members.
+ */
+function isPrimitive(value: unknown): boolean {
+  return value === null || (typeof value !== 'object' && typeof value !== 'function');
+}
 
 /**
  * Create a strict comparator for types whose own properties are all compared after the value
@@ -322,6 +335,92 @@ export function areMapsEqualStrict(a: Map<any, any>, b: Map<any, any>, state: St
 }
 
 /**
+ * Compare maps using native lookup for primitive keys and one-to-one matching for other keys.
+ * Only used with the default nested comparators; custom comparisons use `areMapsEqual` instead.
+ */
+export function areMapsDeepEqual(a: Map<any, any>, b: Map<any, any>, state: State<any>): boolean {
+  const size = a.size;
+
+  if (size !== b.size) {
+    return false;
+  }
+
+  if (!size) {
+    return true;
+  }
+
+  // Overridden iteration can project keys or repeat them, so native lookup would change its
+  // meaning. Cross-realm iteration conservatively uses the same fallback.
+  if (!mapGet || !mapHas || a.entries !== mapEntries || b.entries !== mapEntries) {
+    return areMapsEqual(a, b, state);
+  }
+
+  let candidates: Array<{ entry: [any, any]; index: number } | undefined> | undefined;
+  let index = 0;
+  const iterator = a.entries();
+
+  for (let item = iterator.next(); !item.done; item = iterator.next(), index++) {
+    const [key, value] = item.value;
+
+    if (isPrimitive(key)) {
+      const otherValue = mapGet.call(b, key);
+
+      if (
+        (otherValue === undefined && !mapHas.call(b, key))
+        || !state.equals(value, otherValue, key, key, a, b, state)
+      ) {
+        return false;
+      }
+
+      continue;
+    }
+
+    // Allocate and collect candidates only if a nonprimitive key is encountered. Primitive keys
+    // cannot match these candidates under default equality, so they need no match tracking.
+    if (!candidates) {
+      candidates = [];
+      const otherIterator = b.entries();
+      let otherIndex = 0;
+
+      for (let other = otherIterator.next(); !other.done; other = otherIterator.next(), otherIndex++) {
+        if (!isPrimitive(other.value[0])) {
+          candidates.push({ entry: other.value, index: otherIndex });
+        }
+      }
+    }
+
+    let matched = false;
+
+    for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
+      const candidate = candidates[candidateIndex];
+
+      if (
+        candidate
+        && state.equals(key, candidate.entry[0], index, candidate.index, a, b, state)
+        && state.equals(value, candidate.entry[1], key, candidate.entry[0], a, b, state)
+      ) {
+        candidates[candidateIndex] = undefined;
+        matched = true;
+        break;
+      }
+    }
+
+    if (!matched) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Compare map entries using primitive lookups, followed by strict own-property comparison.
+ */
+export function areMapsDeepEqualStrict(a: Map<any, any>, b: Map<any, any>, state: State<any>): boolean {
+  return areMapsDeepEqual(a, b, state) && areObjectsEqualStrict(a, b, state);
+}
+
+/**
  * Whether the objects are equal in value.
  */
 export function areObjectsEqual(a: AnyObject, b: AnyObject, state: State<any>): boolean {
@@ -579,6 +678,78 @@ export function areSetsEqual(a: Set<any>, b: Set<any>, state: State<any>): boole
  */
 export function areSetsEqualStrict(a: Set<any>, b: Set<any>, state: State<any>): boolean {
   return areSetsEqual(a, b, state) && areObjectsEqualStrict(a, b, state);
+}
+
+/**
+ * Compare sets using native lookup for primitive members and one-to-one matching for other members.
+ * Only used with the default nested comparators; custom comparisons use `areSetsEqual` instead.
+ */
+export function areSetsDeepEqual(a: Set<any>, b: Set<any>, state: State<any>): boolean {
+  const size = a.size;
+
+  if (size !== b.size) {
+    return false;
+  }
+
+  if (!size) {
+    return true;
+  }
+
+  if (!setHas || a.values !== setValues || b.values !== setValues) {
+    return areSetsEqual(a, b, state);
+  }
+
+  let candidates: any[] | undefined;
+  const iterator = a.values();
+
+  for (let item = iterator.next(); !item.done; item = iterator.next()) {
+    const value = item.value;
+
+    if (isPrimitive(value)) {
+      if (!setHas.call(b, value)) {
+        return false;
+      }
+
+      continue;
+    }
+
+    if (!candidates) {
+      candidates = [];
+      const otherIterator = b.values();
+
+      for (let other = otherIterator.next(); !other.done; other = otherIterator.next()) {
+        if (!isPrimitive(other.value)) {
+          candidates.push(other.value);
+        }
+      }
+    }
+
+    let matched = false;
+
+    for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
+      const candidate = candidates[candidateIndex];
+
+      // Candidates are nonprimitive, so undefined is an unambiguous consumed marker.
+      if (candidate !== undefined && state.equals(value, candidate, value, candidate, a, b, state)) {
+        candidates[candidateIndex] = undefined;
+        matched = true;
+        break;
+      }
+    }
+
+    if (!matched) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Compare set members using primitive lookups, followed by strict own-property comparison.
+ */
+export function areSetsDeepEqualStrict(a: Set<any>, b: Set<any>, state: State<any>): boolean {
+  return areSetsDeepEqual(a, b, state) && areObjectsEqualStrict(a, b, state);
 }
 
 /**

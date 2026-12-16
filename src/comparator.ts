@@ -11,6 +11,8 @@ import {
   areDatesEqualStrictCircular,
   areErrorsEqual as areErrorsEqualDefault,
   areErrorsEqualStrict as areErrorsEqualStrictDefault,
+  areMapsDeepEqual,
+  areMapsDeepEqualStrict,
   areMapsEqual as areMapsEqualDefault,
   areMapsEqualStrict as areMapsEqualStrictDefault,
   areObjectsEqual as areObjectsEqualDefault,
@@ -21,6 +23,8 @@ import {
   areRegExpsEqual as areRegExpsEqualDefault,
   areRegExpsEqualStrict as areRegExpsEqualStrictDefault,
   areRegExpsEqualStrictCircular,
+  areSetsDeepEqual,
+  areSetsDeepEqualStrict,
   areSetsEqual as areSetsEqualDefault,
   areSetsEqualStrict as areSetsEqualStrictDefault,
   areTypedArraysEqual as areTypedArraysEqualDefault,
@@ -228,6 +232,7 @@ export function createEqualityComparator<Meta>(config: ComparatorConfig<Meta>): 
 export function createEqualityComparatorConfig<Meta>({
   circular,
   createCustomConfig,
+  createInternalComparator,
   strict,
   strictNullPrototypeComparison = true,
 }: CustomEqualCreatorOptions<Meta>): ComparatorConfig<Meta> {
@@ -261,6 +266,11 @@ export function createEqualityComparatorConfig<Meta>({
 
   if (createCustomConfig) {
     config = Object.assign({}, config, createCustomConfig(config));
+  } else if (!createInternalComparator) {
+    // Native primitive lookup is valid only for the default equality semantics. Keep the generic
+    // comparators available to custom hooks, including hooks that delegate to their defaults.
+    config.areMapsEqual = strict ? areMapsDeepEqualStrict : areMapsDeepEqual;
+    config.areSetsEqual = strict ? areSetsDeepEqualStrict : areSetsDeepEqual;
   }
 
   if (circular) {
