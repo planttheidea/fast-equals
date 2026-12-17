@@ -3,8 +3,8 @@ import {
   createEqualityComparator,
   createInternalEqualityComparator,
   createIsEqual,
+  createShallowInternalComparator,
 } from './comparator.js';
-import { sameValueEqual } from './equals.js';
 import type { CustomEqualCreatorOptions } from './internalTypes.js';
 
 export { sameValueEqual, sameValueZeroEqual, strictEqual } from './equals.js';
@@ -47,7 +47,7 @@ export const strictCircularDeepEqual = createCustomEqual({
  * Whether the items passed are shallowly-equal in value.
  */
 export const shallowEqual = createCustomEqual({
-  createInternalComparator: () => sameValueEqual,
+  createInternalComparator: createShallowInternalComparator,
 });
 
 /**
@@ -55,7 +55,7 @@ export const shallowEqual = createCustomEqual({
  */
 export const strictShallowEqual = createCustomEqual({
   strict: true,
-  createInternalComparator: () => sameValueEqual,
+  createInternalComparator: createShallowInternalComparator,
 });
 
 /**
@@ -63,7 +63,7 @@ export const strictShallowEqual = createCustomEqual({
  */
 export const circularShallowEqual = createCustomEqual({
   circular: true,
-  createInternalComparator: () => sameValueEqual,
+  createInternalComparator: createShallowInternalComparator,
 });
 
 /**
@@ -72,7 +72,7 @@ export const circularShallowEqual = createCustomEqual({
  */
 export const strictCircularShallowEqual = createCustomEqual({
   circular: true,
-  createInternalComparator: () => sameValueEqual,
+  createInternalComparator: createShallowInternalComparator,
   strict: true,
 });
 

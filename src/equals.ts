@@ -17,19 +17,6 @@ const MAX_SCANNED_PROPERTIES = 64;
 const { getOwnPropertyDescriptor, keys } = Object;
 const { propertyIsEnumerable } = Object.prototype;
 const { valueOf: stringValueOf } = String.prototype;
-const mapEntries = typeof Map === 'undefined' ? undefined : Map.prototype.entries;
-const mapGet = typeof Map === 'undefined' ? undefined : Map.prototype.get;
-const mapHas = typeof Map === 'undefined' ? undefined : Map.prototype.has;
-const setHas = typeof Set === 'undefined' ? undefined : Set.prototype.has;
-const setValues = typeof Set === 'undefined' ? undefined : Set.prototype.values;
-
-/**
- * Native collection lookup agrees with default deep equality for primitives. Functions are left
- * with the object candidates so that this optimization is limited to primitive keys and members.
- */
-function isPrimitive(value: unknown): boolean {
-  return value === null || (typeof value !== 'object' && typeof value !== 'function');
-}
 
 /**
  * Create a strict comparator for types whose own properties are all compared after the value
@@ -335,77 +322,31 @@ export function areMapsEqualStrict(a: Map<any, any>, b: Map<any, any>, state: St
 }
 
 /**
- * Compare maps using native lookup for primitive keys and one-to-one matching for other keys.
- * Only used with the default nested comparators; custom comparisons use `areMapsEqual` instead.
+ * Whether the `Map`s are equal in value, looking up primitive keys in `b` directly instead of scanning
+ * it. A primitive key can only match the identical key in `b`, which native lookup finds, so this is
+ * only used when primitives are compared with SameValueZero and the comparator does not observe the
+ * key comparisons (see `createEqualityComparatorConfig`). Limited to plain `Map`s so that overridden
+ * iteration or lookup is never involved. Falls back to `areMapsEqual` at the first other key.
  */
-export function areMapsDeepEqual(a: Map<any, any>, b: Map<any, any>, state: State<any>): boolean {
-  const size = a.size;
-
-  if (size !== b.size) {
-    return false;
-  }
-
-  if (!size) {
-    return true;
-  }
-
-  // Overridden iteration can project keys or repeat them, so native lookup would change its
-  // meaning. Cross-realm iteration conservatively uses the same fallback.
-  if (!mapGet || !mapHas || a.entries !== mapEntries || b.entries !== mapEntries) {
+export function areMapsEqualByLookup(a: Map<any, any>, b: Map<any, any>, state: State<any>): boolean {
+  if (a.constructor !== Map || a.size !== b.size) {
     return areMapsEqual(a, b, state);
   }
 
-  let candidates: Array<{ entry: [any, any]; index: number } | undefined> | undefined;
-  let index = 0;
-  const iterator = a.entries();
+  const aIterable = a.entries();
 
-  for (let item = iterator.next(); !item.done; item = iterator.next(), index++) {
-    const [key, value] = item.value;
+  let aResult: IteratorResult<[any, any]>;
 
-    if (isPrimitive(key)) {
-      const otherValue = mapGet.call(b, key);
+  while (!(aResult = aIterable.next()).done) {
+    const key = aResult.value[0];
 
-      if (
-        (otherValue === undefined && !mapHas.call(b, key))
-        || !state.equals(value, otherValue, key, key, a, b, state)
-      ) {
-        return false;
-      }
-
-      continue;
+    if (typeof key === 'object' ? key !== null : typeof key === 'function') {
+      return areMapsEqual(a, b, state);
     }
 
-    // Allocate and collect candidates only if a nonprimitive key is encountered. Primitive keys
-    // cannot match these candidates under default equality, so they need no match tracking.
-    if (!candidates) {
-      candidates = [];
-      const otherIterator = b.entries();
-      let otherIndex = 0;
+    const bValue = b.get(key);
 
-      for (let other = otherIterator.next(); !other.done; other = otherIterator.next(), otherIndex++) {
-        if (!isPrimitive(other.value[0])) {
-          candidates.push({ entry: other.value, index: otherIndex });
-        }
-      }
-    }
-
-    let matched = false;
-
-    for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
-      const candidate = candidates[candidateIndex];
-
-      if (
-        candidate
-        && state.equals(key, candidate.entry[0], index, candidate.index, a, b, state)
-        && state.equals(value, candidate.entry[1], key, candidate.entry[0], a, b, state)
-      ) {
-        candidates[candidateIndex] = undefined;
-        matched = true;
-        break;
-      }
-    }
-
-    if (!matched) {
+    if ((bValue === undefined && !b.has(key)) || !state.equals(aResult.value[1], bValue, key, key, a, b, state)) {
       return false;
     }
   }
@@ -414,11 +355,10 @@ export function areMapsDeepEqual(a: Map<any, any>, b: Map<any, any>, state: Stat
 }
 
 /**
- * Compare map entries using primitive lookups, followed by strict own-property comparison.
+ * Whether the `Map`s are equal in value with strict property checking, looking up primitive keys
+ * directly. See `areMapsEqualByLookup`.
  */
-export function areMapsDeepEqualStrict(a: Map<any, any>, b: Map<any, any>, state: State<any>): boolean {
-  return areMapsDeepEqual(a, b, state) && areObjectsEqualStrict(a, b, state);
-}
+export const areMapsEqualByLookupStrict = createStrictComparatorDefault<Map<any, any>>(areMapsEqualByLookup, false);
 
 /**
  * Whether the objects are equal in value.
@@ -444,10 +384,6 @@ export function areObjectsEqual(a: AnyObject, b: AnyObject, state: State<any>): 
   while (index-- > 0) {
     property = properties[index]!;
 
-    if (isReactProperty(a, b, property)) {
-      continue;
-    }
-
     // Objects built the same way list their keys in the same order, in which case the key is
     // already known to be an own enumerable property of `b` and the lookup can be skipped.
     // Otherwise, `propertiesB` is exactly `b`'s own enumerable keys. Scanning it is faster than
@@ -456,7 +392,7 @@ export function areObjectsEqual(a: AnyObject, b: AnyObject, state: State<any>): 
     if (
       (property !== propertiesB[index]
         && !(isScannable ? propertiesB.includes(property) : propertyIsEnumerable.call(b, property)))
-      || !state.equals(a[property], b[property], property, property, a, b, state)
+      || (!isReactProperty(a, b, property) && !state.equals(a[property], b[property], property, property, a, b, state))
     ) {
       return false;
     }
@@ -681,63 +617,27 @@ export function areSetsEqualStrict(a: Set<any>, b: Set<any>, state: State<any>):
 }
 
 /**
- * Compare sets using native lookup for primitive members and one-to-one matching for other members.
- * Only used with the default nested comparators; custom comparisons use `areSetsEqual` instead.
+ * Whether the `Set`s are equal in value, looking up primitive members in `b` directly instead of
+ * scanning it. See `areMapsEqualByLookup` for when this applies. Falls back to `areSetsEqual` at the
+ * first other member.
  */
-export function areSetsDeepEqual(a: Set<any>, b: Set<any>, state: State<any>): boolean {
-  const size = a.size;
-
-  if (size !== b.size) {
-    return false;
-  }
-
-  if (!size) {
-    return true;
-  }
-
-  if (!setHas || a.values !== setValues || b.values !== setValues) {
+export function areSetsEqualByLookup(a: Set<any>, b: Set<any>, state: State<any>): boolean {
+  if (a.constructor !== Set || a.size !== b.size) {
     return areSetsEqual(a, b, state);
   }
 
-  let candidates: any[] | undefined;
-  const iterator = a.values();
+  const aIterable = a.values();
 
-  for (let item = iterator.next(); !item.done; item = iterator.next()) {
-    const value = item.value;
+  let aResult: IteratorResult<any>;
 
-    if (isPrimitive(value)) {
-      if (!setHas.call(b, value)) {
-        return false;
-      }
+  while (!(aResult = aIterable.next()).done) {
+    const value = aResult.value;
 
-      continue;
+    if (typeof value === 'object' ? value !== null : typeof value === 'function') {
+      return areSetsEqual(a, b, state);
     }
 
-    if (!candidates) {
-      candidates = [];
-      const otherIterator = b.values();
-
-      for (let other = otherIterator.next(); !other.done; other = otherIterator.next()) {
-        if (!isPrimitive(other.value)) {
-          candidates.push(other.value);
-        }
-      }
-    }
-
-    let matched = false;
-
-    for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
-      const candidate = candidates[candidateIndex];
-
-      // Candidates are nonprimitive, so undefined is an unambiguous consumed marker.
-      if (candidate !== undefined && state.equals(value, candidate, value, candidate, a, b, state)) {
-        candidates[candidateIndex] = undefined;
-        matched = true;
-        break;
-      }
-    }
-
-    if (!matched) {
+    if (!b.has(value)) {
       return false;
     }
   }
@@ -746,11 +646,10 @@ export function areSetsDeepEqual(a: Set<any>, b: Set<any>, state: State<any>): b
 }
 
 /**
- * Compare set members using primitive lookups, followed by strict own-property comparison.
+ * Whether the `Set`s are equal in value with strict property checking, looking up primitive members
+ * directly. See `areSetsEqualByLookup`.
  */
-export function areSetsDeepEqualStrict(a: Set<any>, b: Set<any>, state: State<any>): boolean {
-  return areSetsDeepEqual(a, b, state) && areObjectsEqualStrict(a, b, state);
-}
+export const areSetsEqualByLookupStrict = createStrictComparatorDefault<Set<any>>(areSetsEqualByLookup, false);
 
 /**
  * Whether the TypedArray instances are equal in value.
