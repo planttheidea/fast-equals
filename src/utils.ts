@@ -69,24 +69,27 @@ export function areStrictPropertiesEqual(
   // cost of anonymous callbacks.
   while (index-- > end) {
     property = properties[index]!;
-
-    if (
-      !isReactProperty(a, b, property)
-      && (!hasOwn(b, property) || !state.equals(a[property], b[property], property, property, a, b, state))
-    ) {
-      return false;
-    }
-
     descriptorA = getOwnPropertyDescriptor(a, property);
     descriptorB = getOwnPropertyDescriptor(b, property);
 
     if (
-      (descriptorA || descriptorB)
-      && (!descriptorA
-        || !descriptorB
-        || descriptorA.configurable !== descriptorB.configurable
-        || descriptorA.enumerable !== descriptorB.enumerable
-        || descriptorA.writable !== descriptorB.writable)
+      !descriptorA
+      || !descriptorB
+      || descriptorA.configurable !== descriptorB.configurable
+      || descriptorA.enumerable !== descriptorB.enumerable
+      || descriptorA.writable !== descriptorB.writable
+    ) {
+      return false;
+    }
+
+    if (property === 'callee' && descriptorA.get && descriptorA.get === descriptorA.set) {
+      // Strict mode `arguments`: getter and setter are both `%ThrowTypeError%`, so reading throws.
+      if (descriptorB.get !== descriptorB.set) {
+        return false;
+      }
+    } else if (
+      !isReactProperty(a, b, property)
+      && !state.equals(a[property], b[property], property, property, a, b, state)
     ) {
       return false;
     }

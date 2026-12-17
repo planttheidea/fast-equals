@@ -1105,6 +1105,50 @@ describe('correctness fixes', () => {
     });
   });
 
+  describe('arguments', () => {
+    // Functions in a module are in strict mode, so `callee` on their `arguments` throws when read.
+    function getArguments(..._values: unknown[]) {
+      // eslint-disable-next-line prefer-rest-params
+      return arguments;
+    }
+
+    test.each([
+      { name: 'strictDeepEqual', equal: strictDeepEqual },
+      { name: 'strictCircularDeepEqual', equal: strictCircularDeepEqual },
+    ])('compares the `arguments` of strict mode functions with $name', ({ equal }) => {
+      expect(equal(getArguments(1, 'a'), getArguments(1, 'a'))).toBe(true);
+      expect(equal({ args: [getArguments({ a: 1 })] }, { args: [getArguments({ a: 1 })] })).toBe(true);
+      expect(equal(getArguments(1, 'a'), getArguments(1, 'b'))).toBe(false);
+      expect(equal(getArguments(1, 'a'), getArguments(1))).toBe(false);
+
+      // `new Function` bodies are sloppy mode unless they opt in to strict mode.
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      const strictArguments = new Function("'use strict'; return arguments;") as (...values: unknown[]) => unknown;
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      const sloppyArguments = new Function('return arguments;') as (...values: unknown[]) => unknown;
+      const [strict, otherStrict, sloppy, otherSloppy] = [
+        strictArguments(1),
+        strictArguments(1),
+        sloppyArguments(1),
+        sloppyArguments(1),
+      ];
+
+      expect(equal(strict, otherStrict)).toBe(true);
+      // A sloppy mode `callee` is the function that was called, rather than an accessor.
+      expect(equal(sloppy, otherSloppy)).toBe(true);
+      expect(equal(strict, sloppy)).toBe(false);
+      expect(equal(sloppy, strict)).toBe(false);
+      // Other `callee` properties are still compared by value.
+      expect(equal({ callee: { a: 1 } }, { callee: { a: 1 } })).toBe(true);
+      expect(equal({ callee: { a: 1 } }, { callee: { a: 2 } })).toBe(false);
+    });
+
+    test('compares the `arguments` of strict mode functions with strictShallowEqual', () => {
+      expect(strictShallowEqual(getArguments(1, 'a'), getArguments(1, 'a'))).toBe(true);
+      expect(strictShallowEqual(getArguments(1, 'a'), getArguments(1, 'b'))).toBe(false);
+    });
+  });
+
   describe('primitive wrappers', () => {
     test('compares boxed `BigInt` values', () => {
       expect(deepEqual(Object(BigInt(1)), Object(BigInt(1)))).toBe(true);
