@@ -1121,12 +1121,17 @@ describe('correctness fixes', () => {
       expect(equal(getArguments(1, 'a'), getArguments(1, 'b'))).toBe(false);
       expect(equal(getArguments(1, 'a'), getArguments(1))).toBe(false);
 
-      const [strict, otherStrict, sloppy, otherSloppy] = runInNewContext(`
-        const strict = function () { 'use strict'; return arguments; };
-        const sloppy = function () { return arguments; };
-
-        [strict(1), strict(1), sloppy(1), sloppy(1)];
-      `);
+      // `new Function` bodies are sloppy mode unless they opt in to strict mode.
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      const strictArguments = new Function("'use strict'; return arguments;") as (...values: unknown[]) => unknown;
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      const sloppyArguments = new Function('return arguments;') as (...values: unknown[]) => unknown;
+      const [strict, otherStrict, sloppy, otherSloppy] = [
+        strictArguments(1),
+        strictArguments(1),
+        sloppyArguments(1),
+        sloppyArguments(1),
+      ];
 
       expect(equal(strict, otherStrict)).toBe(true);
       // A sloppy mode `callee` is the function that was called, rather than an accessor.

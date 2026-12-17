@@ -48,23 +48,6 @@ function areCircularItemsEqual(
 }
 
 /**
- * Whether the own `callee` properties of both objects are equal. On the `arguments` of a strict mode
- * function, `callee` is an accessor whose getter and setter are both `%ThrowTypeError%`, so reading it
- * always throws. That accessor is recognized by its getter being its setter, which holds in every
- * realm, and is only equal to another one like it.
- */
-function areCalleesEqual(a: AnyObject, b: AnyObject, state: State<any>): boolean {
-  const descriptorA = getOwnPropertyDescriptor(a, 'callee')!;
-  const descriptorB = getOwnPropertyDescriptor(b, 'callee')!;
-  const isThrowingA = !!descriptorA.get && descriptorA.get === descriptorA.set;
-  const isThrowingB = !!descriptorB.get && descriptorB.get === descriptorB.set;
-
-  return isThrowingA || isThrowingB
-    ? isThrowingA && isThrowingB
-    : state.equals(a.callee, b.callee, 'callee', 'callee', a, b, state);
-}
-
-/**
  * Whether the own properties from `end` onward are equal with strict property checking, where the
  * caller has already verified that both objects have the same number of own properties.
  */
@@ -86,27 +69,27 @@ export function areStrictPropertiesEqual(
   // cost of anonymous callbacks.
   while (index-- > end) {
     property = properties[index]!;
-
-    if (
-      !isReactProperty(a, b, property)
-      && (!hasOwn(b, property)
-        || !(property === 'callee'
-          ? areCalleesEqual(a, b, state)
-          : state.equals(a[property], b[property], property, property, a, b, state)))
-    ) {
-      return false;
-    }
-
     descriptorA = getOwnPropertyDescriptor(a, property);
     descriptorB = getOwnPropertyDescriptor(b, property);
 
     if (
-      (descriptorA || descriptorB)
-      && (!descriptorA
-        || !descriptorB
-        || descriptorA.configurable !== descriptorB.configurable
-        || descriptorA.enumerable !== descriptorB.enumerable
-        || descriptorA.writable !== descriptorB.writable)
+      !descriptorA
+      || !descriptorB
+      || descriptorA.configurable !== descriptorB.configurable
+      || descriptorA.enumerable !== descriptorB.enumerable
+      || descriptorA.writable !== descriptorB.writable
+    ) {
+      return false;
+    }
+
+    if (property === 'callee' && descriptorA.get && descriptorA.get === descriptorA.set) {
+      // Strict mode `arguments`: getter and setter are both `%ThrowTypeError%`, so reading throws.
+      if (descriptorB.get !== descriptorB.set) {
+        return false;
+      }
+    } else if (
+      !isReactProperty(a, b, property)
+      && !state.equals(a[property], b[property], property, property, a, b, state)
     ) {
       return false;
     }
