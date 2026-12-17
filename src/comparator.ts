@@ -12,6 +12,8 @@ import {
   areErrorsEqual as areErrorsEqualDefault,
   areErrorsEqualStrict as areErrorsEqualStrictDefault,
   areMapsEqual as areMapsEqualDefault,
+  areMapsEqualByLookup,
+  areMapsEqualByLookupStrict,
   areMapsEqualStrict as areMapsEqualStrictDefault,
   areObjectsEqual as areObjectsEqualDefault,
   areObjectsEqualStrict as areObjectsEqualStrictDefault,
@@ -22,6 +24,8 @@ import {
   areRegExpsEqualStrict as areRegExpsEqualStrictDefault,
   areRegExpsEqualStrictCircular,
   areSetsEqual as areSetsEqualDefault,
+  areSetsEqualByLookup,
+  areSetsEqualByLookupStrict,
   areSetsEqualStrict as areSetsEqualStrictDefault,
   areTypedArraysEqual as areTypedArraysEqualDefault,
   areTypedArraysEqualStrict as areTypedArraysEqualStrictDefault,
@@ -228,6 +232,7 @@ export function createEqualityComparator<Meta>(config: ComparatorConfig<Meta>): 
 export function createEqualityComparatorConfig<Meta>({
   circular,
   createCustomConfig,
+  createInternalComparator,
   strict,
   strictNullPrototypeComparison = true,
 }: CustomEqualCreatorOptions<Meta>): ComparatorConfig<Meta> {
@@ -235,6 +240,9 @@ export function createEqualityComparatorConfig<Meta>({
   // object can have properties assigned to it (`date.foo = 'bar'`). For types that hold their value
   // internally (`Date`, `RegExp`, TypedArrays, etc.), only the properties after the intrinsic ones
   // are compared. In circular mode, those comparators are wrapped with `createAreCircularItemsEqual` below.
+  const areMapsEqual = strict ? areMapsEqualStrictDefault : areMapsEqualDefault;
+  const areSetsEqual = strict ? areSetsEqualStrictDefault : areSetsEqualDefault;
+
   let config = {
     areArrayBuffersEqual: strict ? areArrayBuffersEqualStrictDefault : areArrayBuffersEqualDefault,
     areArraysEqual: strict ? areObjectsEqualStrictDefault : areArraysEqualDefault,
@@ -246,12 +254,12 @@ export function createEqualityComparatorConfig<Meta>({
     // enumerable ones in loose mode, and all of them (via `areObjectsEqualStrict`) in strict mode.
     areErrorsEqual: strict ? areErrorsEqualStrictDefault : areErrorsEqualDefault,
     areFunctionsEqual: strictEqual,
-    areMapsEqual: strict ? areMapsEqualStrictDefault : areMapsEqualDefault,
+    areMapsEqual,
     areNumbersEqual: sameValueEqual,
     areObjectsEqual: strict ? areObjectsEqualStrictDefault : areObjectsEqualDefault,
     arePrimitiveWrappersEqual: strict ? arePrimitiveWrappersEqualStrictDefault : arePrimitiveWrappersEqualDefault,
     areRegExpsEqual: strict ? areRegExpsEqualStrictDefault : areRegExpsEqualDefault,
-    areSetsEqual: strict ? areSetsEqualStrictDefault : areSetsEqualDefault,
+    areSetsEqual,
     areTypedArraysEqual: strict ? areTypedArraysEqualStrictDefault : areTypedArraysEqualDefault,
     areUrlSearchParamsEqual: strict ? areUrlSearchParamsEqualStrictDefault : areUrlSearchParamsEqualDefault,
     areUrlsEqual: strict ? areUrlsEqualStrictDefault : areUrlsEqualDefault,
@@ -261,6 +269,18 @@ export function createEqualityComparatorConfig<Meta>({
 
   if (createCustomConfig) {
     config = Object.assign({}, config, createCustomConfig(config));
+  }
+
+  // The defaults handed to `createCustomConfig` always scan, so a replacement that delegates to them
+  // is unaffected. Only defaults that are still in use are swapped.
+  if (canLookUpPrimitives(config, createInternalComparator)) {
+    if (config.areMapsEqual === areMapsEqual) {
+      config.areMapsEqual = strict ? areMapsEqualByLookupStrict : areMapsEqualByLookup;
+    }
+
+    if (config.areSetsEqual === areSetsEqual) {
+      config.areSetsEqual = strict ? areSetsEqualByLookupStrict : areSetsEqualByLookup;
+    }
   }
 
   if (circular) {
@@ -321,6 +341,30 @@ export function createEqualityComparatorConfig<Meta>({
   }
 
   return config;
+}
+
+/**
+ * Whether `Map` keys and `Set` members that are primitives can be looked up natively instead of
+ * scanning for a match. Native lookup finds the same match only when primitives are compared with
+ * SameValueZero, which requires the default number equality, and when the internal comparator does
+ * not observe the key comparisons it would skip, which holds for the default and shallow ones.
+ */
+function canLookUpPrimitives<Meta>(
+  config: ComparatorConfig<Meta>,
+  createInternalComparator: CustomEqualCreatorOptions<Meta>['createInternalComparator'],
+): boolean {
+  return (
+    config.areNumbersEqual === sameValueEqual
+    && (!createInternalComparator || createInternalComparator === createShallowInternalComparator)
+  );
+}
+
+/**
+ * The internal comparator of the shallow comparators, which compares nested values with SameValue.
+ * Shared so that the comparator config can recognize it.
+ */
+export function createShallowInternalComparator(): typeof sameValueEqual {
+  return sameValueEqual;
 }
 
 /**
