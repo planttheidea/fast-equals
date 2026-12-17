@@ -5,6 +5,7 @@ import {
   areStrictPropertiesEqual,
   getStrictProperties,
   getTypedArrayTag,
+  isPrimitive,
   isReactProperty,
 } from './utils.js';
 
@@ -326,7 +327,12 @@ export function areMapsEqualStrict(a: Map<any, any>, b: Map<any, any>, state: St
  * it. A primitive key can only match the identical key in `b`, which native lookup finds, so this is
  * only used when primitives are compared with SameValueZero and the comparator does not observe the
  * key comparisons (see `createEqualityComparatorConfig`). Limited to plain `Map`s so that overridden
- * iteration or lookup is never involved. Falls back to `areMapsEqual` at the first other key.
+ * iteration or lookup is never involved.
+ *
+ * @note
+ * Under that equality, a non-primitive key can only match a non-primitive key, so those are matched
+ * one-to-one against only the non-primitive entries of `b`, collected the first time one is needed.
+ * The index arguments of the key comparison are not observable there, so they are not tracked.
  */
 export function areMapsEqualByLookup(a: Map<any, any>, b: Map<any, any>, state: State<any>): boolean {
   if (a.constructor !== Map || a.size !== b.size) {
@@ -336,19 +342,58 @@ export function areMapsEqualByLookup(a: Map<any, any>, b: Map<any, any>, state: 
   const aIterable = a.entries();
 
   let aResult: IteratorResult<[any, any]>;
+  let candidates: Array<[any, any] | undefined> | undefined;
 
   while (!(aResult = aIterable.next()).done) {
     const key = aResult.value[0];
+    const value = aResult.value[1];
 
-    if (typeof key === 'object' ? key !== null : typeof key === 'function') {
-      return areMapsEqual(a, b, state);
+    if (isPrimitive(key)) {
+      const bValue = b.get(key);
+
+      if ((bValue === undefined && !b.has(key)) || !state.equals(value, bValue, key, key, a, b, state)) {
+        return false;
+      }
+
+      continue;
     }
 
-    const bValue = b.get(key);
+    if (!candidates) {
+      candidates = [];
 
-    if ((bValue === undefined && !b.has(key)) || !state.equals(aResult.value[1], bValue, key, key, a, b, state)) {
+      const bIterable = b.entries();
+
+      let bResult: IteratorResult<[any, any]>;
+
+      while (!(bResult = bIterable.next()).done) {
+        if (!isPrimitive(bResult.value[0])) {
+          candidates.push(bResult.value);
+        }
+      }
+    }
+
+    const { length } = candidates;
+
+    let index = -1;
+    let candidate: [any, any] | undefined;
+
+    while (++index < length) {
+      candidate = candidates[index];
+
+      if (
+        candidate
+        && state.equals(key, candidate[0], undefined, undefined, a, b, state)
+        && state.equals(value, candidate[1], key, candidate[0], a, b, state)
+      ) {
+        break;
+      }
+    }
+
+    if (index === length) {
       return false;
     }
+
+    candidates[index] = undefined;
   }
 
   return true;
@@ -618,8 +663,8 @@ export function areSetsEqualStrict(a: Set<any>, b: Set<any>, state: State<any>):
 
 /**
  * Whether the `Set`s are equal in value, looking up primitive members in `b` directly instead of
- * scanning it. See `areMapsEqualByLookup` for when this applies. Falls back to `areSetsEqual` at the
- * first other member.
+ * scanning it, and matching other members one-to-one against only the non-primitive members of `b`.
+ * See `areMapsEqualByLookup` for when this applies.
  */
 export function areSetsEqualByLookup(a: Set<any>, b: Set<any>, state: State<any>): boolean {
   if (a.constructor !== Set || a.size !== b.size) {
@@ -629,17 +674,52 @@ export function areSetsEqualByLookup(a: Set<any>, b: Set<any>, state: State<any>
   const aIterable = a.values();
 
   let aResult: IteratorResult<any>;
+  let candidates: any[] | undefined;
 
   while (!(aResult = aIterable.next()).done) {
     const value = aResult.value;
 
-    if (typeof value === 'object' ? value !== null : typeof value === 'function') {
-      return areSetsEqual(a, b, state);
+    if (isPrimitive(value)) {
+      if (!b.has(value)) {
+        return false;
+      }
+
+      continue;
     }
 
-    if (!b.has(value)) {
+    if (!candidates) {
+      candidates = [];
+
+      const bIterable = b.values();
+
+      let bResult: IteratorResult<any>;
+
+      while (!(bResult = bIterable.next()).done) {
+        if (!isPrimitive(bResult.value)) {
+          candidates.push(bResult.value);
+        }
+      }
+    }
+
+    const { length } = candidates;
+
+    let index = -1;
+    let candidate: any;
+
+    // Candidates are never primitive, so `undefined` marks one that has already been matched.
+    while (++index < length) {
+      candidate = candidates[index];
+
+      if (candidate !== undefined && state.equals(value, candidate, value, candidate, a, b, state)) {
+        break;
+      }
+    }
+
+    if (index === length) {
       return false;
     }
+
+    candidates[index] = undefined;
   }
 
   return true;

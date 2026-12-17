@@ -214,6 +214,13 @@ export function isNullPrototypeComparable(a: any, b: any): boolean {
 }
 
 /**
+ * Whether the value is a primitive, which native `Map` / `Set` lookup finds by SameValueZero.
+ */
+export function isPrimitive(value: unknown): boolean {
+  return typeof value === 'object' ? value === null : typeof value !== 'function';
+}
+
+/**
  * Whether the property passed is a property specific to React/Preact elements. These are ignored in comparison, as they
  * are deeply circular and will return frequent false negatives for the comparison that matters, which is often the
  * React element's aspects (`props`, `type`, etc.).
