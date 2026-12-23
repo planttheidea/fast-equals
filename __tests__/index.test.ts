@@ -1149,6 +1149,63 @@ describe('correctness fixes', () => {
     });
   });
 
+  describe('own `constructor` key', () => {
+    const create = (id: string) => ({ constructor: { id }, position: 1 });
+
+    const deepComparators = { circularDeepEqual, deepEqual, strictCircularDeepEqual, strictDeepEqual };
+
+    test.each(Object.entries(deepComparators))('%s compares the key by value', (_name, equal) => {
+      expect(equal(create('a'), create('a'))).toBe(true);
+      expect(equal([create('a')], [create('a')])).toBe(true);
+      expect(equal(new Set([create('a')]), new Set([create('a')]))).toBe(true);
+      expect(equal({ constructor: ['a'] }, { constructor: ['a'] })).toBe(true);
+      expect(equal({ constructor: NaN }, { constructor: NaN })).toBe(true);
+
+      expect(equal(create('a'), create('b'))).toBe(false);
+      expect(equal(create('a'), { ...create('a'), position: 2 })).toBe(false);
+      expect(equal(create('a'), { position: 1 })).toBe(false);
+      expect(equal({ position: 1 }, create('a'))).toBe(false);
+    });
+
+    test.each(Object.entries(deepComparators))('%s still requires the same type', (_name, equal) => {
+      class A {
+        position = 1;
+
+        constructor(id: string) {
+          this.constructor = { id } as unknown as typeof A;
+        }
+      }
+      class B extends A {}
+
+      expect(equal(new A('a'), new A('a'))).toBe(true);
+      expect(equal(new A('a'), new A('b'))).toBe(false);
+      expect(equal(new A('a'), new B('a'))).toBe(false);
+      expect(equal(new B('a'), new A('a'))).toBe(false);
+      expect(equal(new A('a'), create('a'))).toBe(false);
+      expect(equal(create('a'), new A('a'))).toBe(false);
+    });
+
+    test.each([circularDeepEqual, strictCircularDeepEqual])('supports circular references in the key', (equal) => {
+      const createCircular = (value: string) => {
+        const object: { constructor: any; value: string } = { constructor: {}, value };
+
+        object.constructor.parent = object;
+
+        return object;
+      };
+
+      expect(equal(createCircular('a'), createCircular('a'))).toBe(true);
+      expect(equal(createCircular('a'), createCircular('b'))).toBe(false);
+    });
+
+    test('compares the key by reference in shallow comparisons', () => {
+      const { constructor } = create('a');
+
+      expect(shallowEqual({ constructor }, { constructor })).toBe(true);
+      expect(shallowEqual(create('a'), create('a'))).toBe(false);
+    });
+  });
+
   describe('primitive wrappers', () => {
     test('compares boxed `BigInt` values', () => {
       expect(deepEqual(Object(BigInt(1)), Object(BigInt(1)))).toBe(true);
@@ -1784,6 +1841,14 @@ describe('strictNullPrototypeComparison', () => {
 
     expect(equal(Object.assign(Object.create(null), { constructor: 1 }), { constructor: 1 })).toBe(true);
     expect(equal(Object.assign(Object.create(null), { constructor: 1 }), { constructor: 2 })).toBe(false);
+
+    const attrs = Object.assign(Object.create(null), { constructor: { id: 1 } });
+
+    expect(equal(attrs, { constructor: { id: 1 } })).toBe(true);
+    expect(equal({ constructor: { id: 1 } }, attrs)).toBe(true);
+    expect(equal(attrs, { constructor: { id: 2 } })).toBe(false);
+    expect(equal(attrs, Object.assign(new Date(0), { constructor: { id: 1 } }))).toBe(false);
+    expect(deepEqual(attrs, { constructor: { id: 1 } })).toBe(false);
   });
 
   test('compares with plain objects from another realm', () => {
