@@ -42,7 +42,7 @@ import type {
   InternalEqualityComparator,
   State,
 } from './internalTypes.js';
-import { createAreCircularItemsEqual, isNullPrototypeComparable } from './utils.js';
+import { createAreCircularItemsEqual, hasOwnConstructorKeys, isNullPrototypeComparable } from './utils.js';
 
 interface CreateIsEqualOptions<Meta> extends Pick<Required<CustomEqualCreatorOptions<Meta>>, 'circular' | 'strict'> {
   comparator: EqualityComparator<Meta>;
@@ -120,6 +120,21 @@ export function createEqualityComparator<Meta>(config: ComparatorConfig<Meta>): 
       };
 
   /**
+   * Whether objects whose `constructor` differs are equal. This is only possible when an own `constructor`
+   * key is data rather than the type (`{ constructor: { id: 1 } }`), in which case it is compared by value
+   * like any other key, or when null-prototype objects are comparable with plain objects. Functions are
+   * skipped for the former to keep class mismatches fast. This is kept out of the main comparator for the
+   * same reason as `areTaggedObjectsEqual`.
+   */
+  function areMismatchedConstructorsEqual(a: any, b: any, state: State<Meta>): boolean {
+    if (typeof a.constructor !== 'function' && hasOwnConstructorKeys(a, b, strictNullPrototypeComparison)) {
+      return areTaggedObjectsEqual(a, b, state);
+    }
+
+    return strictNullPrototypeComparison ? false : isNullPrototypeComparable(a, b) && areObjectsEqual(a, b, state);
+  }
+
+  /**
    * compare the value of the two objects and return true if they are equivalent in values
    */
   return function comparator(a: any, b: any, state: State<Meta>): boolean {
@@ -167,7 +182,7 @@ export function createEqualityComparator<Meta>(config: ComparatorConfig<Meta>): 
     // Constructors should match, otherwise there is potential for false positives
     // between class and subclass or custom object and POJO.
     if (constructor !== b.constructor) {
-      return strictNullPrototypeComparison ? false : isNullPrototypeComparable(a, b) && areObjectsEqual(a, b, state);
+      return areMismatchedConstructorsEqual(a, b, state);
     }
 
     // Try to fast-path equality checks for other complex object types in the

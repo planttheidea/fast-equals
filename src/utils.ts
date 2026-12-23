@@ -1,7 +1,7 @@
 import type { AnyObject, Cache, CircularState, EqualityComparator, State } from './internalTypes.js';
 
-const { getOwnPropertyDescriptor, getOwnPropertyNames, getOwnPropertySymbols } = Object;
-const { hasOwnProperty, toString } = Object.prototype;
+const { getOwnPropertyDescriptor, getOwnPropertyNames, getOwnPropertySymbols, getPrototypeOf } = Object;
+const { hasOwnProperty, propertyIsEnumerable, toString } = Object.prototype;
 
 /**
  * Compare the pair while it is tracked in the cache, so that reaching it again further down returns
@@ -195,6 +195,27 @@ const getOwnKeys: (object: AnyObject) => Array<string | symbol> =
 export const hasOwn =
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   Object.hasOwn || ((object: AnyObject, property: number | string | symbol) => hasOwnProperty.call(object, property));
+
+/**
+ * Whether both objects have `constructor` as an own enumerable key, and the same prototype. The key
+ * hides the inherited constructor, so the prototypes are what tells if the types match. A plain and a
+ * null-prototype object also match when `strictNullPrototypeComparison` is `false`.
+ */
+export function hasOwnConstructorKeys(a: any, b: any, strictNullPrototypeComparison: boolean | undefined): boolean {
+  if (!propertyIsEnumerable.call(a, 'constructor') || !propertyIsEnumerable.call(b, 'constructor')) {
+    return false;
+  }
+
+  const aPrototype = getPrototypeOf(a);
+  const bPrototype = getPrototypeOf(b);
+
+  return (
+    aPrototype === bPrototype
+    || (!strictNullPrototypeComparison
+      && (aPrototype === null || aPrototype === Object.prototype)
+      && (bPrototype === null || bPrototype === Object.prototype))
+  );
+}
 
 /**
  * Whether a null-prototype object is being compared with a plain object. Only one side can be
