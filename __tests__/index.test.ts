@@ -1822,6 +1822,66 @@ describe('strictNullPrototypeComparison', () => {
     }
   });
 
+  test('rejects custom classes, custom prototypes, and non-null-prototype objects with nullish constructor', () => {
+    class Box {
+      value = 1;
+    }
+    class Thenable {
+      then() {
+        return undefined;
+      }
+    }
+
+    function NullProtoCtor(this: any) {
+      this.value = 1;
+    }
+    NullProtoCtor.prototype = Object.create(null);
+    NullProtoCtor.prototype.constructor = NullProtoCtor;
+
+    const spoofedProto = Object.create(null);
+    spoofedProto.constructor = Object;
+
+    const dateWithNullCtor = Object.defineProperty(new Date(0), 'constructor', {
+      enumerable: false,
+      value: undefined,
+    });
+    const nullProtoWithCtor = Object.defineProperty(Object.create(null), 'constructor', {
+      enumerable: false,
+      value: 1,
+    });
+
+    const equal = createCustomEqual({ strictNullPrototypeComparison: false });
+    const strictEqualNull = createCustomEqual({ strict: true, strictNullPrototypeComparison: false });
+    const nullBox = Object.assign(Object.create(null), { value: 1 });
+    const nullEmpty = Object.create(null);
+    const foreignInstance = runInNewContext('class Foreign { constructor() { this.value = 1; } } new Foreign()');
+    const foreignPlain = runInNewContext('({ value: 1 })');
+
+    for (const cmp of [equal, strictEqualNull]) {
+      expect(cmp(nullBox, new Box())).toBe(false);
+      expect(cmp(new Box(), nullBox)).toBe(false);
+      expect(cmp(nullBox, foreignInstance)).toBe(false);
+      expect(cmp(foreignInstance, nullBox)).toBe(false);
+      expect(cmp(nullBox, new (NullProtoCtor as any)())).toBe(false);
+      expect(cmp(new (NullProtoCtor as any)(), nullBox)).toBe(false);
+      expect(cmp(nullBox, Object.assign(Object.create(spoofedProto), { value: 1 }))).toBe(false);
+      expect(cmp(nullEmpty, Object.create(Box.prototype))).toBe(false);
+      expect(cmp(Object.create(Box.prototype), nullEmpty)).toBe(false);
+      expect(cmp(nullEmpty, Object.create({ inherited: 1 }))).toBe(false);
+      expect(cmp(Object.create({ inherited: 1 }), nullEmpty)).toBe(false);
+      expect(cmp(nullEmpty, new Thenable())).toBe(false);
+      expect(cmp(new Thenable(), nullEmpty)).toBe(false);
+      expect(cmp({}, Object.create(Object.create(null)))).toBe(false);
+      expect(cmp(Object.create(Object.create(null)), {})).toBe(false);
+      expect(cmp(dateWithNullCtor, {})).toBe(false);
+      expect(cmp({}, dateWithNullCtor)).toBe(false);
+      expect(cmp(nullEmpty, nullProtoWithCtor)).toBe(false);
+      expect(cmp(nullProtoWithCtor, nullEmpty)).toBe(false);
+      expect(cmp(nullBox, foreignPlain)).toBe(true);
+      expect(cmp(foreignPlain, nullBox)).toBe(true);
+    }
+  });
+
   test('allows custom config to override the setting', () => {
     const attrs = dictionary();
     const loosened = createCustomEqual({

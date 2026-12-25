@@ -1,7 +1,9 @@
 import type { AnyObject, Cache, CircularState, EqualityComparator, State } from './internalTypes.js';
 
-const { getOwnPropertyDescriptor, getOwnPropertyNames, getOwnPropertySymbols } = Object;
-const { hasOwnProperty, toString } = Object.prototype;
+const { getOwnPropertyDescriptor, getOwnPropertyNames, getOwnPropertySymbols, getPrototypeOf } = Object;
+const { hasOwnProperty } = Object.prototype;
+const { toString: fnToString } = Function.prototype;
+const objectConstructorString = fnToString.call(Object);
 
 /**
  * Compare the pair while it is tracked in the cache, so that reaching it again further down returns
@@ -197,20 +199,42 @@ export const hasOwn =
   Object.hasOwn || ((object: AnyObject, property: number | string | symbol) => hasOwnProperty.call(object, property));
 
 /**
- * Whether a null-prototype object is being compared with a plain object. Only one side can be
- * null-prototype when the constructors differ. The other side must be a plain object by
- * constructor, or by tag when it comes from another realm.
+ * Whether the prototype belongs to a plain object, either in the current realm (`Object.prototype`)
+ * or in another realm (a root prototype whose `constructor` is a native `Object` constructor).
  */
-export function isNullPrototypeComparable(a: any, b: any): boolean {
-  const aConstructor = a.constructor;
-  const bConstructor = b.constructor;
-
-  if (aConstructor == null) {
-    return bConstructor === Object || toString.call(b) === '[object Object]';
+function isPlainObjectPrototype(prototype: any): boolean {
+  if (prototype === Object.prototype) {
+    return true;
   }
 
-  if (bConstructor == null) {
-    return aConstructor === Object || toString.call(a) === '[object Object]';
+  if (prototype === null || getPrototypeOf(prototype) !== null) {
+    return false;
+  }
+
+  const { constructor } = prototype;
+
+  return (
+    typeof constructor === 'function'
+    && constructor.prototype === prototype
+    && fnToString.call(constructor) === objectConstructorString
+  );
+}
+
+/**
+ * Whether a null-prototype object is being compared with a plain object. Only one side can be
+ * null-prototype when the constructors differ; the other side must inherit directly from
+ * `Object.prototype` (in this realm or another).
+ */
+export function isNullPrototypeComparable(a: any, b: any): boolean {
+  const aPrototype = getPrototypeOf(a);
+  const bPrototype = getPrototypeOf(b);
+
+  if (aPrototype === null) {
+    return isPlainObjectPrototype(bPrototype);
+  }
+
+  if (bPrototype === null) {
+    return isPlainObjectPrototype(aPrototype);
   }
 
   return false;
