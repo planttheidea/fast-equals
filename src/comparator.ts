@@ -429,6 +429,7 @@ function createSupportedComparatorMap<Meta>(config: ComparatorConfig<Meta>): Rec
       // tested like a standard object.
       ['RegExp', config.areRegExpsEqual],
       ['Set', config.areSetsEqual],
+      ['SharedArrayBuffer', config.areArrayBuffersEqual],
       ['String', config.arePrimitiveWrappersEqual],
       ['Symbol', config.arePrimitiveWrappersEqual],
       ['URL', config.areUrlsEqual],
