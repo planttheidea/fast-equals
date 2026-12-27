@@ -1336,6 +1336,31 @@ describe('correctness fixes', () => {
   });
 });
 
+describe('SharedArrayBuffer', () => {
+  const createSharedArrayBuffer = (bytes: number[]) => {
+    const buffer = new SharedArrayBuffer(bytes.length);
+
+    new Uint8Array(buffer).set(bytes);
+
+    return buffer;
+  };
+
+  test('compares the bytes, like `ArrayBuffer`', () => {
+    expect(deepEqual(createSharedArrayBuffer([1, 2]), createSharedArrayBuffer([1, 2]))).toBe(true);
+    expect(deepEqual(createSharedArrayBuffer([1, 2]), createSharedArrayBuffer([1, 3]))).toBe(false);
+    expect(deepEqual(createSharedArrayBuffer([1, 2]), createSharedArrayBuffer([1, 2, 3]))).toBe(false);
+    expect(deepEqual({ data: createSharedArrayBuffer([1, 2]) }, { data: createSharedArrayBuffer([1, 2]) })).toBe(true);
+    expect(strictDeepEqual(createSharedArrayBuffer([1, 2]), createSharedArrayBuffer([1, 2]))).toBe(true);
+    expect(strictDeepEqual(createSharedArrayBuffer([1, 2]), createSharedArrayBuffer([1, 3]))).toBe(false);
+    expect(circularDeepEqual(createSharedArrayBuffer([1, 2]), createSharedArrayBuffer([1, 2]))).toBe(true);
+  });
+
+  test('is not equal to an `ArrayBuffer` with the same bytes', () => {
+    expect(deepEqual(createSharedArrayBuffer([1, 2]), new Uint8Array([1, 2]).buffer)).toBe(false);
+    expect(deepEqual(new Uint8Array([1, 2]).buffer, createSharedArrayBuffer([1, 2]))).toBe(false);
+  });
+});
+
 describe('strict own properties on value types', () => {
   type Factory = () => AnyObject;
 
@@ -1357,6 +1382,16 @@ describe('strict own properties on value types', () => {
     { name: 'Number wrapper', create: () => new Number(1) },
     { name: 'RegExp', create: () => /a+b/gi },
     { name: 'Set', create: () => new Set([1]) },
+    {
+      name: 'SharedArrayBuffer',
+      create: () => {
+        const buffer = new SharedArrayBuffer(2);
+
+        new Uint8Array(buffer).set([1, 2]);
+
+        return buffer;
+      },
+    },
     { name: 'String wrapper', create: () => new String('abc') },
     { name: 'Symbol wrapper', create: () => Object(boxedSymbol) as AnyObject },
     { name: 'TypedArray', create: () => new Uint8Array([1, 2]) },
@@ -1440,6 +1475,7 @@ describe('strict own properties on value types', () => {
           '[object Number]': 'arePrimitiveWrappersEqual',
           '[object RegExp]': 'areRegExpsEqual',
           '[object Set]': 'areSetsEqual',
+          '[object SharedArrayBuffer]': 'areArrayBuffersEqual',
           '[object String]': 'arePrimitiveWrappersEqual',
           '[object Symbol]': 'arePrimitiveWrappersEqual',
           '[object Uint8Array]': 'areTypedArraysEqual',

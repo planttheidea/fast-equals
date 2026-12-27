@@ -7,7 +7,7 @@ The following types are handled out-of-the-box:
 
 - Plain objects (including `react` elements and `Arguments`)
 - Arrays
-- `ArrayBuffer` / `TypedArray` / `DataView` instances
+- `ArrayBuffer` / `SharedArrayBuffer` / `TypedArray` / `DataView` instances
 - `Date` objects
 - `RegExp` objects
 - `Map` / `Set` iterables
@@ -251,7 +251,8 @@ Performs the same comparison as `deepEqual` but performs a strict comparison of 
 - Checking non-index properties on arrays
 - Checking non-key properties on `Map` / `Set` objects
 - Checking own properties on objects that hold their value internally (`Date`, `RegExp`, `URL`, `URLSearchParams`,
-  primitive wrappers, `ArrayBuffer`, `DataView` and `TypedArray` objects), including `lastIndex` on `RegExp` objects
+  primitive wrappers, `ArrayBuffer`, `SharedArrayBuffer`, `DataView` and `TypedArray` objects), including `lastIndex` on
+  `RegExp` objects
 
 ```ts
 const array = [{ foo: 'bar' }];
@@ -283,7 +284,8 @@ Performs the same comparison as `shallowEqual` but performs a strict comparison 
 - Checking non-index properties on arrays
 - Checking non-key properties on `Map` / `Set` objects
 - Checking own properties on objects that hold their value internally (`Date`, `RegExp`, `URL`, `URLSearchParams`,
-  primitive wrappers, `ArrayBuffer`, `DataView` and `TypedArray` objects), including `lastIndex` on `RegExp` objects
+  primitive wrappers, `ArrayBuffer`, `SharedArrayBuffer`, `DataView` and `TypedArray` objects), including `lastIndex` on
+  `RegExp` objects
 
 ```ts
 const array = ['foo'];
@@ -306,7 +308,8 @@ Performs the same comparison as `circularDeepEqual` but performs a strict compar
 - Checking non-index properties on arrays
 - Checking non-key properties on `Map` / `Set` objects
 - Checking own properties on objects that hold their value internally (`Date`, `RegExp`, `URL`, `URLSearchParams`,
-  primitive wrappers, `ArrayBuffer`, `DataView` and `TypedArray` objects), including `lastIndex` on `RegExp` objects
+  primitive wrappers, `ArrayBuffer`, `SharedArrayBuffer`, `DataView` and `TypedArray` objects), including `lastIndex` on
+  `RegExp` objects
 
 ```ts
 function Circular(value) {
@@ -347,7 +350,8 @@ Performs the same comparison as `circularShallowEqual` but performs a strict com
 - Checking non-index properties on arrays
 - Checking non-key properties on `Map` / `Set` objects
 - Checking own properties on objects that hold their value internally (`Date`, `RegExp`, `URL`, `URLSearchParams`,
-  primitive wrappers, `ArrayBuffer`, `DataView` and `TypedArray` objects), including `lastIndex` on `RegExp` objects
+  primitive wrappers, `ArrayBuffer`, `SharedArrayBuffer`, `DataView` and `TypedArray` objects), including `lastIndex` on
+  `RegExp` objects
 
 ```ts
 const array = ['foo'];

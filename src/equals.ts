@@ -77,21 +77,23 @@ export function strictEqual(a: any, b: any): boolean {
 }
 
 /**
- * Whether the array buffers are equal in value.
+ * Whether the array buffers are equal in value. `SharedArrayBuffer` instances are compared the same way,
+ * as they hold the same bytes; the comparator only routes a pair here once their constructors match, so an
+ * `ArrayBuffer` is never equal to a `SharedArrayBuffer`.
  */
-export function areArrayBuffersEqual(a: ArrayBuffer, b: ArrayBuffer): boolean {
+export function areArrayBuffersEqual(a: ArrayBufferLike, b: ArrayBufferLike): boolean {
   return a.byteLength === b.byteLength && areTypedArraysEqual(new Uint8Array(a), new Uint8Array(b));
 }
 
 /**
  * Whether the array buffers are equal in value with strict property checking.
  */
-export const areArrayBuffersEqualStrict = createStrictComparatorDefault<ArrayBuffer>(areArrayBuffersEqual, false);
+export const areArrayBuffersEqualStrict = createStrictComparatorDefault<ArrayBufferLike>(areArrayBuffersEqual, false);
 
 /**
  * Same as `areArrayBuffersEqualStrict`, tracking circular references in its own properties.
  */
-export const areArrayBuffersEqualStrictCircular = createStrictComparatorDefault<ArrayBuffer>(
+export const areArrayBuffersEqualStrictCircular = createStrictComparatorDefault<ArrayBufferLike>(
   areArrayBuffersEqual,
   true,
 );
