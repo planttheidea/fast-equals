@@ -1,5 +1,7 @@
 > fast-equals
 
+[![Socket Badge](https://badge.socket.dev/npm/package/fast-equals)](https://socket.dev/npm/package/fast-equals)
+
 Perform [blazing fast](#benchmarks) equality comparisons between two objects, while also allowing for flexibility for
 various use-cases. It has no dependencies, and is ~3.26kB when minified and gzipped.
 
