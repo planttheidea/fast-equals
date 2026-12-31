@@ -592,6 +592,38 @@ describe('strict', () => {
       expect(strictDeepEqual(b, c)).toBe(true);
     });
 
+    test('should not be equal if accessor descriptors differ in getter or setter presence', () => {
+      const withAccessor = (descriptor: PropertyDescriptor) => {
+        const object: Record<string, unknown> = {};
+
+        Object.defineProperty(object, 'key', {
+          configurable: true,
+          enumerable: true,
+          ...descriptor,
+        });
+
+        return object;
+      };
+
+      // A getter-only property is read-only, and a setter-only property reads as `undefined`,
+      // so neither matches the same property with both halves present.
+      expect(
+        strictDeepEqual(withAccessor({ get: () => 'bar' }), withAccessor({ get: () => 'bar', set: () => {} })),
+      ).toBe(false);
+      expect(
+        strictDeepEqual(withAccessor({ set: () => {} }), withAccessor({ get: () => undefined, set: () => {} })),
+      ).toBe(false);
+
+      // The same accessor shape stays equal even with different getter / setter identities.
+      expect(strictDeepEqual(withAccessor({ get: () => 'bar' }), withAccessor({ get: () => 'bar' }))).toBe(true);
+      expect(
+        strictDeepEqual(
+          withAccessor({ get: () => 'bar', set: () => {} }),
+          withAccessor({ get: () => 'bar', set: () => {} }),
+        ),
+      ).toBe(true);
+    });
+
     type WithCustomProperty<Type> = Type & {
       key: { value: string };
     };
