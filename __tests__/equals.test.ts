@@ -253,6 +253,13 @@ describe('areRegExpsEqualStrict', () => {
     expect(
       areRegExpsEqualStrict(
         withAccessor(1),
+        create({ lastIndex: { configurable: true, enumerable: false, get: () => 1, set: () => {} } }),
+        deepState,
+      ),
+    ).toBe(false);
+    expect(
+      areRegExpsEqualStrict(
+        withAccessor(1),
         create({ lastIndex: { configurable: false, enumerable: false, get: () => 1 } }),
         deepState,
       ),
