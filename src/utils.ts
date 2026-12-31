@@ -78,6 +78,11 @@ export function areStrictPropertiesEqual(
       || descriptorA.configurable !== descriptorB.configurable
       || descriptorA.enumerable !== descriptorB.enumerable
       || descriptorA.writable !== descriptorB.writable
+      // Accessors are compared by the presence of a getter / setter, not their identity: a
+      // getter-only property is read-only and a setter-only one is unreadable, so adding the
+      // missing half changes the descriptor even when the values read from them match.
+      || !descriptorA.get !== !descriptorB.get
+      || !descriptorA.set !== !descriptorB.set
     ) {
       return false;
     }

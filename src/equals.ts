@@ -446,6 +446,8 @@ function createStrictComparatorRegExp<Item extends RegExp>(circular: boolean) {
         && descriptorA.configurable === descriptorB.configurable
         && descriptorA.enumerable === descriptorB.enumerable
         && descriptorA.writable === descriptorB.writable
+        && !descriptorA.get === !descriptorB.get
+        && !descriptorA.set === !descriptorB.set
         ? 1
         : 0,
       circular,
